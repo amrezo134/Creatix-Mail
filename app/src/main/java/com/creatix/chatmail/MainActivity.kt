@@ -83,6 +83,13 @@ private fun InboxScreen(onOut: () -> Unit) {
     var items by remember { mutableStateOf<List<MailItem>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var loaded by remember { mutableStateOf(false) }
+    // المثبّت: محفوظ على الجهاز بس (زي تثبيت الشات في Chatapp)
+    val pinPrefs = remember { c.getSharedPreferences("mail", Context.MODE_PRIVATE) }
+    var pinned by remember { mutableStateOf(pinPrefs.getStringSet("pinned", emptySet()) ?: emptySet()) }
+    fun togglePin(id: String) {
+        pinned = if (id in pinned) pinned - id else pinned + id
+        pinPrefs.edit().putStringSet("pinned", pinned).apply()
+    }
 
     // بيجدد الوارد كل ٦ ثواني طول ما التطبيق مفتوح
     LaunchedEffect(Unit) {
@@ -105,10 +112,10 @@ private fun InboxScreen(onOut: () -> Unit) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (loaded && items.isEmpty() && error == null) Text("مفيش رسايل لسه", Modifier.padding(top = 24.dp))
         LazyColumn(Modifier.weight(1f)) {
-            items(items, key = { it.id }) { m ->
+            items(items.sortedByDescending { it.id in pinned }, key = { it.id }) { m ->
                 Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                     Column(Modifier.padding(14.dp)) {
-                        Text(m.code, fontSize = 32.sp)
+                        Text((if (m.id in pinned) "📌 " else "") + m.code, fontSize = 32.sp)
                         Text(m.purpose.ifBlank { "كود تحقق" } + (if (m.from.isNotBlank()) " · ${m.from}" else ""), style = MaterialTheme.typography.bodyMedium)
                         if (m.at > 0) Text(fmt.format(Date(m.at)), style = MaterialTheme.typography.bodySmall)
                         Row {
@@ -116,6 +123,7 @@ private fun InboxScreen(onOut: () -> Unit) {
                                 (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("code", m.code))
                                 Toast.makeText(c, "اتنسخ", Toast.LENGTH_SHORT).show()
                             }) { Text("نسخ") }
+                            TextButton(onClick = { togglePin(m.id) }) { Text(if (m.id in pinned) "إلغاء التثبيت" else "تثبيت") }
                             TextButton(onClick = {
                                 scope.launch {
                                     try { MailApi.delete(c, m.id); items = items.filterNot { it.id == m.id } } catch (_: Exception) { }
