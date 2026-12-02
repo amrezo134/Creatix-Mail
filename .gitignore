@@ -1,0 +1,5 @@
+build/
+.gradle/
+app/release.keystore
+app/src/main/res/values/firebase.xml
+local.properties
