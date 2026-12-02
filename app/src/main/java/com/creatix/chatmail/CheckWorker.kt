@@ -17,10 +17,11 @@ import java.util.concurrent.TimeUnit
 class CheckWorker(private val ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         if (!MailApi.signedIn(ctx)) return Result.success()
-        return try {
-            notifyNew(ctx, MailApi.inbox(ctx))
-            Result.success()
-        } catch (e: Exception) { Result.retry() }
+        var failed = false
+        for (a in MailApi.accounts(ctx)) {
+            try { notifyNew(ctx, a.uid, MailApi.inbox(ctx, a.uid)) } catch (e: Exception) { failed = true }
+        }
+        return if (failed) Result.retry() else Result.success()
     }
 
     companion object {
@@ -32,22 +33,22 @@ class CheckWorker(private val ctx: Context, params: WorkerParameters) : Coroutin
         }
 
         /** بيطلع إشعار لأي كود أحدث من آخر واحد شفناه. */
-        fun notifyNew(c: Context, items: List<MailItem>) {
+        fun notifyNew(c: Context, uid: String, items: List<MailItem>) {
             val p = c.getSharedPreferences("mail", Context.MODE_PRIVATE)
-            val last = p.getLong("lastSeenAt", -1L)
+            val last = p.getLong("lastSeenAt_$uid", -1L)
             val newest = items.maxOfOrNull { it.at } ?: return
-            if (last < 0) { p.edit().putLong("lastSeenAt", newest).apply(); return }
+            if (last < 0) { p.edit().putLong("lastSeenAt_$uid", newest).apply(); return }
             val fresh = items.filter { it.at > last && !it.used }
             if (fresh.isEmpty()) return
-            p.edit().putLong("lastSeenAt", newest).apply()
+            p.edit().putLong("lastSeenAt_$uid", newest).apply()
             val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(NotificationChannel("codes", "أكواد التحقق", NotificationManager.IMPORTANCE_HIGH))
             val pi = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             fresh.take(3).forEachIndexed { i, m ->
-                nm.notify(1000 + i, NotificationCompat.Builder(c, "codes")
+                nm.notify((uid.hashCode() and 0xFFFF) * 10 + i, NotificationCompat.Builder(c, "codes")
                     .setSmallIcon(android.R.drawable.ic_dialog_email)
                     .setContentTitle("كود جديد: ${m.code}")
-                    .setContentText(m.purpose.ifBlank { "كود تحقق من Chatapp" })
+                    .setContentText(m.purpose.ifBlank { "كود تحقق من Chatapp" } + " · " + (MailApi.accounts(c).firstOrNull { it.uid == uid }?.email ?: ""))
                     .setContentIntent(pi).setAutoCancel(true).build())
             }
         }
