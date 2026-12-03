@@ -50,10 +50,18 @@ private fun MailRoot() {
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33) perm.launch(Manifest.permission.POST_NOTIFICATIONS)
-        if (MailApi.signedIn(c)) CheckWorker.schedule(c)
+        if (MailApi.signedIn(c)) { CheckWorker.schedule(c); ListenerService.start(c) }
+        // استثناء من توفير البطارية عشان النظام ما يقفلش الخدمة
+        try {
+            val pm = c.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            if (MailApi.signedIn(c) && !pm.isIgnoringBatteryOptimizations(c.packageName)) {
+                c.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + c.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        } catch (_: Exception) { }
     }
     val canGoBack = MailApi.signedIn(c)
-    fun done() { CheckWorker.schedule(c); version++; screen = Screen.LOCK }
+    fun done() { CheckWorker.schedule(c); ListenerService.start(c); version++; screen = Screen.LOCK }
     when (screen) {
         Screen.LOCK -> key(version) { LockScreen(onUnlocked = { screen = Screen.INBOX }, onNeedPin = { screen = Screen.SETPIN },
             onChanged = { version++; if (!MailApi.signedIn(c)) screen = Screen.WELCOME }) }

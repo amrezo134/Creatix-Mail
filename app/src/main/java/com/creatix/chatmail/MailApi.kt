@@ -158,10 +158,10 @@ object MailApi {
 
     private fun str(f: JSONObject, k: String) = f.optJSONObject(k)?.optString("stringValue").orEmpty()
 
-    suspend fun inbox(c: Context, uid: String = activeUid(c)): List<MailItem> = withContext(Dispatchers.IO) {
+    suspend fun inbox(c: Context, uid: String = activeUid(c), pageSize: Int = 50): List<MailItem> = withContext(Dispatchers.IO) {
         val t = token(c, uid)
         val req = Request.Builder()
-            .url("${base(c)}/mail/$uid/inbox?pageSize=50&orderBy=${java.net.URLEncoder.encode("at desc", "UTF-8")}")
+            .url("${base(c)}/mail/$uid/inbox?pageSize=$pageSize&orderBy=${java.net.URLEncoder.encode("at desc", "UTF-8")}")
             .header("Authorization", "Bearer $t").get().build()
         http.newCall(req).execute().use { r ->
             val raw = r.body?.string().orEmpty()
