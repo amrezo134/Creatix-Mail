@@ -6,7 +6,7 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@android:drawable/ic_dialog_email"
+        android:icon="@mipmap/ic_launcher"
         android:label="Creatix Mail"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
