@@ -40,12 +40,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { INBOX, WELCOME, LOGIN, SIGNUP }
+private enum class Screen { LOCK, INBOX, WELCOME, LOGIN, SIGNUP, SETPIN }
 
 @Composable
 private fun MailRoot() {
     val c = LocalContext.current
-    var screen by remember { mutableStateOf(if (MailApi.signedIn(c)) Screen.INBOX else Screen.WELCOME) }
+    var screen by remember { mutableStateOf(if (MailApi.signedIn(c)) Screen.LOCK else Screen.WELCOME) }
     var version by remember { mutableStateOf(0) } // بيتغير لما الحسابات تتغير
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -53,12 +53,16 @@ private fun MailRoot() {
         if (MailApi.signedIn(c)) CheckWorker.schedule(c)
     }
     val canGoBack = MailApi.signedIn(c)
-    fun done() { CheckWorker.schedule(c); version++; screen = Screen.INBOX }
+    fun done() { CheckWorker.schedule(c); version++; screen = Screen.LOCK }
     when (screen) {
-        Screen.INBOX -> key(version) { InboxScreen(onAdd = { screen = Screen.WELCOME }, onChanged = { version++; if (!MailApi.signedIn(c)) screen = Screen.WELCOME }) }
-        Screen.WELCOME -> WelcomeScreen(canGoBack, { screen = Screen.LOGIN }, { screen = Screen.SIGNUP }, { screen = Screen.INBOX })
+        Screen.LOCK -> key(version) { LockScreen(onUnlocked = { screen = Screen.INBOX }, onNeedPin = { screen = Screen.SETPIN },
+            onChanged = { version++; if (!MailApi.signedIn(c)) screen = Screen.WELCOME }) }
+        Screen.INBOX -> key(version) { InboxScreen(onAdd = { screen = Screen.WELCOME }, onLocked = { screen = Screen.LOCK },
+            onChanged = { version++; if (!MailApi.signedIn(c)) screen = Screen.WELCOME }) }
+        Screen.WELCOME -> WelcomeScreen(canGoBack, { screen = Screen.LOGIN }, { screen = Screen.SIGNUP }, { screen = Screen.LOCK })
         Screen.LOGIN -> LoginScreen(onDone = ::done, onBack = { screen = Screen.WELCOME })
         Screen.SIGNUP -> SignupScreen(onDone = ::done, onBack = { screen = Screen.WELCOME })
+        Screen.SETPIN -> SetPinScreen(onDone = { screen = Screen.INBOX }, onBack = { screen = Screen.WELCOME })
     }
 }
 
@@ -123,6 +127,8 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var pass2 by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    var pin2 by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -149,10 +155,16 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
             4 -> {
                 if (pass.length < 6) { error = "الباسورد 6 حروف على الأقل"; return }
                 if (pass != pass2) { error = "الباسوردين مش متطابقين"; return }
+                step++
+            }
+            else -> {
+                if (pin.length < 4) { error = "الـ PIN من 4 لـ 6 أرقام"; return }
+                if (pin != pin2) { error = "الـ PINين مش متطابقين"; return }
                 busy = true
                 scope.launch {
                     try {
                         MailApi.signUp(c, first, last, "%04d-%02d-%02d".format(year.toInt(), month.toInt(), day.toInt()), gender, name, pass)
+                        try { MailApi.setupPin(c, MailApi.activeUid(c), pin) } catch (_: Exception) { }
                         Toast.makeText(c, "اتعمل الإيميل: ${name.trim().lowercase()}@${MailApi.DOMAIN}", Toast.LENGTH_LONG).show()
                         onDone()
                     } catch (e: Exception) {
@@ -166,7 +178,7 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
         Text("إنشاء إيميل جديد", fontSize = 26.sp)
-        Text("خطوة ${step + 1} من 5", style = MaterialTheme.typography.bodySmall)
+        Text("خطوة ${step + 1} من 6", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(16.dp))
         when (step) {
             0 -> {
@@ -199,7 +211,7 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
                     singleLine = true, suffix = { Text("@${MailApi.DOMAIN}") }, modifier = Modifier.fillMaxWidth())
                 Text("هتدخل بيه على Chatapp وCreatix Mail.", style = MaterialTheme.typography.bodySmall)
             }
-            else -> {
+            4 -> {
                 Text("اعمل باسورد")
                 OutlinedTextField(pass, { pass = it }, label = { Text("الباسورد") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
@@ -207,18 +219,116 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
                 OutlinedTextField(pass2, { pass2 = it }, label = { Text("أكد الباسورد") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
             }
+            else -> {
+                Text("اعمل PIN للميل")
+                Text("رقم سري من 4 لـ 6 أرقام غير الباسورد: هيفتح بيه التطبيق، وأكوادك هتتشفر بيه. لو نسيته الأكواد المتشفرة مش بترجع.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, label = { Text("الـ PIN") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(pin2, { pin2 = it.filter(Char::isDigit).take(6) }, label = { Text("أكد الـ PIN") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
+            }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { if (step == 0) onBack() else { step--; error = null } }, enabled = !busy) { Text("رجوع") }
-            Button(onClick = { next() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(if (busy) "ثواني..." else if (step == 4) "إنشاء" else "التالي") }
+            Button(onClick = { next() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(if (busy) "ثواني..." else if (step == 5) "إنشاء" else "التالي") }
         }
     }
 }
 
+/** شاشة القفل: التطبيق ميفتحش غير بالـ PIN بتاع الحساب المختار. */
 @Composable
-private fun InboxScreen(onAdd: () -> Unit, onChanged: () -> Unit) {
+private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged: () -> Unit) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var uid by remember { mutableStateOf(MailApi.activeUid(c)) }
+    var pin by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    val accounts = MailApi.accounts(c)
+    LaunchedEffect(uid) {
+        busy = true; error = null; pin = ""
+        val has = try { MailApi.ensurePinBlob(c, uid) } catch (_: Exception) { MailApi.hasPin(c, uid) }
+        busy = false
+        if (!has) onNeedPin() else if (MailApi.isUnlocked(uid)) onUnlocked()
+    }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+        Text("التطبيق مقفول \uD83D\uDD12", fontSize = 26.sp)
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(accounts.firstOrNull { it.uid == uid }?.email ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            if (accounts.size > 1) {
+                Box {
+                    TextButton(onClick = { menu = true }) { Text("تغيير الحساب") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        accounts.forEach { a ->
+                            DropdownMenuItem(text = { Text((if (a.uid == uid) "✔ " else "") + a.email) },
+                                onClick = { menu = false; MailApi.setActive(c, a.uid); uid = a.uid })
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, label = { Text("الـ PIN") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.height(12.dp))
+        Button(enabled = !busy && pin.length >= 4, onClick = {
+            busy = true; error = null
+            scope.launch {
+                val e = MailApi.unlock(c, uid, pin)
+                busy = false
+                if (e == null) onUnlocked() else { error = e; pin = "" }
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "ثواني..." else "فتح") }
+        TextButton(onClick = { MailApi.signOut(c, uid); onChanged() }) { Text("خروج من الحساب") }
+    }
+}
+
+/** إنشاء PIN جديد: إجباري لأي حساب قديم أول مرة يفتح بعد التحديث، وخطوة في إنشاء الإيميل الجديد. */
+@Composable
+private fun SetPinScreen(onDone: () -> Unit, onBack: () -> Unit) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pin by remember { mutableStateOf("") }
+    var pin2 by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+        Text("اعمل PIN للميل", fontSize = 26.sp)
+        Text("رقم سري من 4 لـ 6 أرقام، غير الباسورد. هيتطلب كل ما تفتح التطبيق، وأكوادك الجديدة هتتشفر بيه: حتى لو حد عارف الإيميل والباسورد مش هيقدر يقراها من غيره.\n\nخلي بالك: الـ PIN مش بنحفظه في أي حتة، فلو نسيته الأكواد المتشفرة مش هترجع.", style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, label = { Text("الـ PIN") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(pin2, { pin2 = it.filter(Char::isDigit).take(6) }, label = { Text("أكد الـ PIN") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.height(12.dp))
+        Button(enabled = !busy && pin.length >= 4 && pin2.isNotBlank(), onClick = {
+            if (pin != pin2) { error = "الـ PINين مش متطابقين"; return@Button }
+            busy = true; error = null
+            scope.launch {
+                try { MailApi.setupPin(c, MailApi.activeUid(c), pin); onDone() }
+                catch (e: Exception) { error = e.message ?: "حصل خطأ" }
+                finally { busy = false }
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "ثواني..." else "حفظ") }
+        TextButton(onClick = onBack, enabled = !busy) { Text("رجوع") }
+    }
+}
+
+@Composable
+private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var uid by remember { mutableStateOf(MailApi.activeUid(c)) }
@@ -257,9 +367,10 @@ private fun InboxScreen(onAdd: () -> Unit, onChanged: () -> Unit) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     accounts.forEach { a ->
                         DropdownMenuItem(text = { Text((if (a.uid == uid) "✔ " else "") + a.email) },
-                            onClick = { MailApi.setActive(c, a.uid); uid = a.uid; menu = false })
+                            onClick = { menu = false; if (a.uid != uid) { MailApi.setActive(c, a.uid); onLocked() } })
                     }
                     if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text("+ إضافة إيميل") }, onClick = { menu = false; onAdd() })
+                    DropdownMenuItem(text = { Text("قفل التطبيق") }, onClick = { menu = false; MailApi.lock(uid); onLocked() })
                     DropdownMenuItem(text = { Text("خروج من الحساب الحالي") }, onClick = { menu = false; MailApi.signOut(c, uid); onChanged() })
                 }
             }

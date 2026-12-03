@@ -47,7 +47,7 @@ class CheckWorker(private val ctx: Context, params: WorkerParameters) : Coroutin
             fresh.take(3).forEachIndexed { i, m ->
                 nm.notify((uid.hashCode() and 0xFFFF) * 10 + i, NotificationCompat.Builder(c, "codes")
                     .setSmallIcon(android.R.drawable.ic_dialog_email)
-                    .setContentTitle("كود جديد: ${m.code}")
+                    .setContentTitle(if (m.code == MailApi.MASKED) "وصلك كود جديد (افتح التطبيق بالـ PIN)" else "كود جديد: ${m.code}")
                     .setContentText(m.purpose.ifBlank { "كود تحقق من Chatapp" } + " · " + (MailApi.accounts(c).firstOrNull { it.uid == uid }?.email ?: ""))
                     .setContentIntent(pi).setAutoCancel(true).build())
             }

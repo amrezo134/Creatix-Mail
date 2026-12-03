@@ -17,6 +17,12 @@ data class MailItem(val id: String, val code: String, val purpose: String, val f
 /**
  * كل الكلام مع Firebase بـ REST (نفس مشروع Chatapp ونفس الحساب)، من غير SDK ومن غير google-services.
  * بنحفظ refresh token بس على الجهاز، ومبنحفظش الباسورد.
+ *
+ * حماية الـ PIN: الـ PIN نفسه مش متخزن في أي حتة (ولا حتى هاش). أول ما يتعمل، التطبيق بيولّد
+ * مفتاح RSA للميل، والمفتاح الخاص بيتشفر بمفتاح متاشتق من الـ PIN (PBKDF2 + AES-GCM) ويتخزن
+ * على مستند المستخدم. فتح التطبيق = فك تشفير المفتاح الخاص محليا: PIN غلط يعني فك تشفير فاشل.
+ * الأكواد الجديدة بتتكتب مشفرة بالمفتاح العام (من Chatapp 2.52)، فحتى اللي معاه الإيميل والباسورد
+ * ويقرا قاعدة البيانات مباشرة يشوف نص مشفر من غير الـ PIN.
  */
 object MailApi {
     private val http = OkHttpClient.Builder()
@@ -28,10 +34,15 @@ object MailApi {
 
     const val MAX_ACCOUNTS = 6
     const val DOMAIN = "chat.com"
+    const val MASKED = "••••••"
+    private const val PIN_ITERATIONS = 100_000
 
     data class Account(val uid: String, val email: String, val refresh: String)
 
     private val tokens = HashMap<String, Pair<String, Long>>()
+
+    /** المفاتيح الخاصة بعد فكها بالـ PIN: في الذاكرة بس، بتتمسح مع قفل التطبيق أو خروجه. */
+    private val privKeys = HashMap<String, java.security.PrivateKey>()
 
     fun accounts(c: Context): List<Account> = try {
         val a = org.json.JSONArray(prefs(c).getString("accounts", "[]"))
@@ -63,6 +74,8 @@ object MailApi {
     fun signOut(c: Context, uid: String) {
         saveAccounts(c, accounts(c).filterNot { it.uid == uid })
         tokens.remove(uid)
+        privKeys.remove(uid)
+        prefs(c).edit().remove("privenc_$uid").remove("pinfails_$uid").remove("pinlock_$uid").apply()
     }
 
     private fun err(raw: String): Exception {
@@ -162,7 +175,9 @@ object MailApi {
                 val at = f.optJSONObject("at")
                 val ms = at?.optString("integerValue")?.toLongOrNull()
                     ?: at?.optString("timestampValue")?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L
-                out.add(MailItem(d.getString("name").substringAfterLast('/'), str(f, "code"), str(f, "purpose"), str(f, "from"), ms,
+                val ct = str(f, "ct")
+                val codeText = if (ct.isNotBlank()) decrypt(uid, ct) else str(f, "code")
+                out.add(MailItem(d.getString("name").substringAfterLast('/'), codeText, str(f, "purpose"), str(f, "from"), ms,
                     f.optJSONObject("used")?.optBoolean("booleanValue") ?: false))
             }
             out
@@ -173,5 +188,130 @@ object MailApi {
         val t = token(c, uid)
         http.newCall(Request.Builder().url("${base(c)}/mail/$uid/inbox/$id").header("Authorization", "Bearer $t").delete().build())
             .execute().close()
+    }
+
+    // ================= حماية الـ PIN وتشفير الأكواد =================
+
+    private fun b64e(b: ByteArray): String = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
+    private fun b64d(s: String): ByteArray = android.util.Base64.decode(s, android.util.Base64.NO_WRAP)
+
+    private fun pinKey(pin: String, salt: ByteArray): javax.crypto.spec.SecretKeySpec {
+        val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, PIN_ITERATIONS, 256)
+        val skf = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        return javax.crypto.spec.SecretKeySpec(skf.generateSecret(spec).encoded, "AES")
+    }
+
+    /** فك تشفير كود وصل مشفر بالمفتاح العام للميل. */
+    private fun decrypt(uid: String, ct: String): String {
+        val pk = privKeys[uid] ?: return MASKED
+        return try {
+            val cipher = javax.crypto.Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, pk)
+            String(cipher.doFinal(b64d(ct)), Charsets.UTF_8)
+        } catch (_: Exception) { MASKED }
+    }
+
+    fun isUnlocked(uid: String) = privKeys.containsKey(uid)
+    fun lock(uid: String) { privKeys.remove(uid) }
+    fun hasPin(c: Context, uid: String) = prefs(c).getString("privenc_$uid", "").orEmpty().isNotBlank()
+
+    /** يتأكد إن عندنا نسخة محلية من المفتاح المغلّف (بعد إعادة تثبيت مثلا). false = الحساب لسه معملش PIN. */
+    suspend fun ensurePinBlob(c: Context, uid: String): Boolean = withContext(Dispatchers.IO) {
+        if (hasPin(c, uid)) return@withContext true
+        val t = token(c, uid)
+        val req = Request.Builder().url("${base(c)}/users/$uid?mask.fieldPaths=mailPrivEnc")
+            .header("Authorization", "Bearer $t").get().build()
+        http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) return@withContext false
+            val blob = JSONObject(r.body?.string().orEmpty()).optJSONObject("fields")
+                ?.optJSONObject("mailPrivEnc")?.optString("stringValue").orEmpty()
+            if (blob.isBlank()) false else { prefs(c).edit().putString("privenc_$uid", blob).apply(); true }
+        }
+    }
+
+    /** إنشاء PIN: مفتاح RSA جديد للميل + تخزين الخاص مغلّف بالـ PIN والعام علني على مستند المستخدم. */
+    suspend fun setupPin(c: Context, uid: String, pin: String) = withContext(Dispatchers.IO) {
+        if (!pin.matches(Regex("^\\d{4,6}$"))) throw Exception("الـ PIN من 4 لـ 6 أرقام")
+        val kpg = java.security.KeyPairGenerator.getInstance("RSA")
+        kpg.initialize(2048)
+        val kp = kpg.generateKeyPair()
+        val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+        val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, pinKey(pin, salt), javax.crypto.spec.GCMParameterSpec(128, iv))
+        val blob = b64e(salt + iv + cipher.doFinal(kp.private.encoded))
+        val pub = b64e(kp.public.encoded)
+        val t = token(c, uid)
+        fun sv(v: String) = JSONObject().put("stringValue", v)
+        fun lv(v: Long) = JSONObject().put("integerValue", v.toString())
+        val fields = JSONObject().put("mailPub", sv(pub)).put("mailPrivEnc", sv(blob))
+            .put("pinFails", lv(0)).put("pinLockUntil", lv(0))
+        val req = Request.Builder()
+            .url("${base(c)}/users/$uid?updateMask.fieldPaths=mailPub&updateMask.fieldPaths=mailPrivEnc&updateMask.fieldPaths=pinFails&updateMask.fieldPaths=pinLockUntil")
+            .header("Authorization", "Bearer $t")
+            .patch(JSONObject().put("fields", fields).toString().toRequestBody("application/json".toMediaType())).build()
+        http.newCall(req).execute().use { r -> if (!r.isSuccessful) throw Exception("تعذر حفظ الـ PIN (${r.code})") }
+        prefs(c).edit().putString("privenc_$uid", blob).putInt("pinfails_$uid", 0).putLong("pinlock_$uid", 0).apply()
+        privKeys[uid] = kp.private
+    }
+
+    private suspend fun savePinState(c: Context, uid: String, fails: Int, until: Long) {
+        prefs(c).edit().putInt("pinfails_$uid", fails).putLong("pinlock_$uid", until).apply()
+        // انعكاس على مستند المستخدم عشان القفل يشتغل عبر الأجهزة (أفضل جهد)
+        try {
+            val t = token(c, uid)
+            fun lv(v: Long) = JSONObject().put("integerValue", v.toString())
+            val fields = JSONObject().put("pinFails", lv(fails.toLong())).put("pinLockUntil", lv(until))
+            val req = Request.Builder()
+                .url("${base(c)}/users/$uid?updateMask.fieldPaths=pinFails&updateMask.fieldPaths=pinLockUntil")
+                .header("Authorization", "Bearer $t")
+                .patch(JSONObject().put("fields", fields).toString().toRequestBody("application/json".toMediaType())).build()
+            http.newCall(req).execute().close()
+        } catch (_: Exception) { }
+    }
+
+    /** null = اتفتح، غير كده رسالة الخطأ. */
+    suspend fun unlock(c: Context, uid: String, pin: String): String? = withContext(Dispatchers.IO) {
+        if (isUnlocked(uid)) return@withContext null
+        var fails = prefs(c).getInt("pinfails_$uid", 0)
+        var lockUntil = prefs(c).getLong("pinlock_$uid", 0)
+        var blob = prefs(c).getString("privenc_$uid", "") ?: ""
+        // آخر حالة من السيرفر (لو فيه نت)، عشان القفل وعدد المحاولات يبقوا عبر الأجهزة
+        try {
+            val t = token(c, uid)
+            val req = Request.Builder()
+                .url("${base(c)}/users/$uid?mask.fieldPaths=mailPrivEnc&mask.fieldPaths=pinFails&mask.fieldPaths=pinLockUntil")
+                .header("Authorization", "Bearer $t").get().build()
+            http.newCall(req).execute().use { r ->
+                if (r.isSuccessful) {
+                    val f = JSONObject(r.body?.string().orEmpty()).optJSONObject("fields")
+                    if (f != null) {
+                        f.optJSONObject("pinFails")?.optString("integerValue")?.toIntOrNull()?.let { fails = it }
+                        f.optJSONObject("pinLockUntil")?.optString("integerValue")?.toLongOrNull()?.let { lockUntil = it }
+                        val remote = f.optJSONObject("mailPrivEnc")?.optString("stringValue").orEmpty()
+                        if (remote.isNotBlank() && remote != blob) { blob = remote; prefs(c).edit().putString("privenc_$uid", blob).apply() }
+                    }
+                }
+            }
+        } catch (_: Exception) { }
+        if (blob.isBlank()) return@withContext "الحساب ده لسه معملش PIN"
+        val now = System.currentTimeMillis()
+        if (lockUntil > now) return@withContext "قفل مؤقت بسبب محاولات غلط. جرب بعد ${(lockUntil - now + 59_999) / 60_000} دقيقة"
+        try {
+            val raw = b64d(blob)
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, pinKey(pin, raw.copyOfRange(0, 16)),
+                javax.crypto.spec.GCMParameterSpec(128, raw.copyOfRange(16, 28)))
+            val pkcs8 = cipher.doFinal(raw.copyOfRange(28, raw.size))
+            privKeys[uid] = java.security.KeyFactory.getInstance("RSA").generatePrivate(java.security.spec.PKCS8EncodedKeySpec(pkcs8))
+            if (fails != 0 || lockUntil != 0L) savePinState(c, uid, 0, 0)
+            null
+        } catch (_: Exception) {
+            fails++
+            val lockMin = when { fails < 5 -> 0; fails < 10 -> 5; fails < 15 -> 30; else -> 120 }
+            val until = if (lockMin > 0) now + lockMin * 60_000L else 0L
+            savePinState(c, uid, fails, until)
+            if (lockMin > 0) "محاولات كتير غلط، اتقفل $lockMin دقيقة" else "الـ PIN غلط (باقي ${5 - fails} قبل قفل 5 دقايق)"
+        }
     }
 }
