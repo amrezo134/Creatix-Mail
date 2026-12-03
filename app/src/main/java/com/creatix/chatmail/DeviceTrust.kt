@@ -230,7 +230,7 @@ object DeviceTrust {
         val e = MailApi.unlock(c, uid, if (isPin) secret.trim() else normalize(secret))
         if (e != null) return e
         val pk = MailApi.privateKeyBytes(uid) ?: return "تعذر الفتح"
-        try { registerSelf(c, uid, pk) } catch (ex: Exception) { return ex.message }
+        try { registerSelf(c, uid, pk) } catch (ex: Exception) { return friendlyError(ex, "فشل") }
         if (isPin) { // ترحيل: الـ PIN القديم بيتستبدل بكلمات استرجاع
             val ph = newPhrase(c)
             try { setRecovery(c, uid, ph); newPhraseOut(ph) } catch (_: Exception) { }

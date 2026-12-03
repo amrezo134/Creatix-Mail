@@ -127,7 +127,7 @@ private fun LoginScreen(onDone: () -> Unit, onBack: () -> Unit) {
             busy = true; error = null
             scope.launch {
                 try { MailApi.signIn(c, email, pass); onDone() }
-                catch (e: Exception) { error = e.message ?: "حصل خطأ" }
+                catch (e: Exception) { error = friendlyError(e, "حصل خطأ") }
                 finally { busy = false }
             }
         }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "ثواني..." else "دخول") }
@@ -188,7 +188,7 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
                         Toast.makeText(c, "اتعمل الإيميل: ${name.trim().lowercase()}@${MailApi.DOMAIN}", Toast.LENGTH_LONG).show()
                         onDone()
                     } catch (e: Exception) {
-                        error = e.message ?: "حصل خطأ"
+                        error = friendlyError(e, "حصل خطأ")
                         if (error!!.contains("متاخد")) step = 3
                     } finally { busy = false }
                 }
@@ -270,7 +270,7 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
     val accounts = MailApi.accounts(c)
     LaunchedEffect(uid, attempt) {
         error = null; gate = null; showSecret = false; secret = ""
-        val g = try { DeviceTrust.gate(c, uid) } catch (e: Exception) { error = e.message ?: "جرب تاني"; null }
+        val g = try { DeviceTrust.gate(c, uid) } catch (e: Exception) { error = friendlyError(e, "جرب تاني"); null }
         when (g) {
             is DeviceTrust.Gate.Ready -> { ListenerService.start(c); onUnlocked() }
             is DeviceTrust.Gate.NewPhrase -> { phrase = g.phrase; gate = g }
@@ -370,7 +370,7 @@ private fun DeviceRequests(uid: String) {
                 Text("جهاز جديد عايز يدخل: ${r.name}", fontSize = 16.sp)
                 Text("رقم التأكيد: ${DeviceTrust.checkCode(r.pub)} (لازم يطابق اللي ظاهر على الجهاز الجديد)", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { scope.launch { try { DeviceTrust.approve(c, uid, r); reqs = reqs - r; Toast.makeText(c, "اتقبل", Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(c, e.message ?: "فشل", Toast.LENGTH_LONG).show() } } }) { Text("قبول") }
+                    Button(onClick = { scope.launch { try { DeviceTrust.approve(c, uid, r); reqs = reqs - r; Toast.makeText(c, "اتقبل", Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(c, friendlyError(e, "فشل"), Toast.LENGTH_LONG).show() } } }) { Text("قبول") }
                     OutlinedButton(onClick = { scope.launch { try { DeviceTrust.reject(c, uid, r.id); reqs = reqs - r } catch (_: Exception) { } } }) { Text("رفض") }
                 }
             }
@@ -405,7 +405,7 @@ private fun SetPinScreen(onDone: () -> Unit, onBack: () -> Unit) {
             busy = true; error = null
             scope.launch {
                 try { MailApi.setupPin(c, MailApi.activeUid(c), pin); onDone() }
-                catch (e: Exception) { error = e.message ?: "حصل خطأ" }
+                catch (e: Exception) { error = friendlyError(e, "حصل خطأ") }
                 finally { busy = false }
             }
         }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "ثواني..." else "حفظ") }
@@ -435,7 +435,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
         items = emptyList(); loaded = false
         while (true) {
             try { items = MailApi.inbox(c, uid); error = null; CheckWorker.notifyNew(c, uid, items) }
-            catch (e: Exception) { error = e.message }
+            catch (e: Exception) { error = friendlyError(e, "حصل خطأ") }
             loaded = true
             delay(6000)
         }
@@ -461,7 +461,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
                 }
             }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        error?.let { Text("$it\nبنحاول تاني تلقائيًا...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (loaded && items.isEmpty() && error == null) Text("مفيش رسايل لسه", Modifier.padding(top = 24.dp))
         LazyColumn(Modifier.weight(1f)) {
             items(items.sortedByDescending { it.id in pinned }, key = { it.id }) { m ->

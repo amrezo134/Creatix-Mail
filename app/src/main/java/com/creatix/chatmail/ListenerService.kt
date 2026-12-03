@@ -89,7 +89,7 @@ class DeviceActionReceiver : BroadcastReceiver() {
                     val r = DeviceTrust.readDoc(c, uid).reqs.firstOrNull { it.id == id } ?: throw Exception("الطلب مش موجود")
                     DeviceTrust.approve(c, uid, r); "اتقبل الجهاز الجديد"
                 } else { DeviceTrust.reject(c, uid, id); "اتحذف الطلب" }
-            } catch (e: Exception) { e.message ?: "فشل" }
+            } catch (e: Exception) { friendlyError(e, "فشل") }
             (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(("dev" + id).hashCode())
             android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_LONG).show() }
             pending.finish()
