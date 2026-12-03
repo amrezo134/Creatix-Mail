@@ -74,6 +74,7 @@ private fun MailRoot() {
             if (ok) Toast.makeText(c, "اتنسخ الكود", Toast.LENGTH_SHORT).show()
         }
     }
+    UpdatePrompt()
     val canGoBack = MailApi.signedIn(c)
     fun done() { CheckWorker.schedule(c); ListenerService.start(c); version++; screen = Screen.LOCK }
     when (screen) {

@@ -1,0 +1,151 @@
+package com.creatix.chatmail
+
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+
+data class MailUpdate(val versionName: String, val apkUrl: String, val size: Long, val sha256: String, val notes: String)
+
+/** تحديث من جوه التطبيق: بيسأل GitHub عن آخر Release لـ Creatix-Mail، بينزّل الـ APK ويفتح مُثبّت النظام. */
+object Updater {
+    private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+    private fun parts(v: String) = v.split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+    private fun newer(a: String, b: String): Boolean {
+        val x = parts(a); val y = parts(b)
+        for (i in 0 until maxOf(x.size, y.size)) { val p = x.getOrElse(i) { 0 }; val q = y.getOrElse(i) { 0 }; if (p != q) return p > q }
+        return false
+    }
+    fun installedName(c: Context): String = try { c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "0" } catch (_: Exception) { "0" }
+
+    suspend fun check(c: Context): MailUpdate? = withContext(Dispatchers.IO) {
+        try {
+            val req = Request.Builder().url("https://api.github.com/repos/amrezo134/Creatix-Mail/releases/latest")
+                .header("Accept", "application/vnd.github+json").build()
+            http.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) return@withContext null
+                val j = JSONObject(r.body?.string().orEmpty())
+                val ver = j.optString("tag_name").substringAfterLast("_v").removePrefix("v")
+                if (ver.isBlank() || !newer(ver, installedName(c))) return@withContext null
+                val assets = j.optJSONArray("assets") ?: return@withContext null
+                for (i in 0 until assets.length()) {
+                    val a = assets.getJSONObject(i)
+                    if (a.optString("name").endsWith(".apk")) {
+                        return@withContext MailUpdate(ver, a.optString("browser_download_url"), a.optLong("size"),
+                            a.optString("digest").removePrefix("sha256:"), j.optString("body"))
+                    }
+                }
+                null
+            }
+        } catch (_: Exception) { null }
+    }
+
+    fun canInstall(c: Context) = Build.VERSION.SDK_INT < 26 || c.packageManager.canRequestPackageInstalls()
+    fun openInstallSettings(c: Context) {
+        try { c.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+    }
+    private fun fileFor(c: Context, u: MailUpdate) = File(c.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "CreatixMail-${u.versionName}.apk")
+
+    fun startDownload(c: Context, u: MailUpdate): Long? = try {
+        fileFor(c, u).delete()
+        val rq = DownloadManager.Request(Uri.parse(u.apkUrl)).setTitle("تحديث Creatix Mail ${u.versionName}")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalFilesDir(c, Environment.DIRECTORY_DOWNLOADS, fileFor(c, u).name)
+        (c.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(rq)
+    } catch (_: Exception) { null }
+
+    suspend fun await(c: Context, id: Long): Boolean = withContext(Dispatchers.IO) {
+        val dm = c.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        repeat(600) {
+            dm.query(DownloadManager.Query().setFilterById(id))?.use { cur ->
+                if (cur.moveToFirst()) when (cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                    DownloadManager.STATUS_SUCCESSFUL -> return@withContext true
+                    DownloadManager.STATUS_FAILED -> return@withContext false
+                }
+            }
+            delay(1000)
+        }
+        false
+    }
+
+    suspend fun finish(c: Context, u: MailUpdate): String? = withContext(Dispatchers.IO) {
+        val f = fileFor(c, u)
+        if (!f.exists() || f.length() == 0L) return@withContext "الملف مش موجود بعد التحميل"
+        if (u.sha256.isNotBlank()) {
+            val md = MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { i -> val b = ByteArray(65536); while (true) { val n = i.read(b); if (n <= 0) break; md.update(b, 0, n) } }
+            if (!md.digest().joinToString("") { "%02x".format(it) }.equals(u.sha256, true)) { f.delete(); return@withContext "الملف مش سليم، اتمسح. جرب تاني" }
+        }
+        try {
+            val uri = FileProvider.getUriForFile(c, c.packageName + ".fileprovider", f)
+            c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+            null
+        } catch (_: Exception) { "مش قادر أفتح شاشة التثبيت" }
+    }
+}
+
+@Composable
+fun UpdatePrompt() {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lifecycle = (c as? ComponentActivity)?.lifecycle
+    var info by remember { mutableStateOf<MailUpdate?>(null) }
+    var stage by remember { mutableStateOf("idle") }
+    var err by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { info = Updater.check(c) }
+    fun begin(u: MailUpdate) {
+        scope.launch {
+            stage = "downloading"
+            val id = Updater.startDownload(c, u)
+            if (id == null) { err = "مش قادر أبدأ التحميل"; stage = "error"; return@launch }
+            if (!Updater.await(c, id)) { err = "التحميل فشل"; stage = "error"; return@launch }
+            val e = Updater.finish(c, u)
+            if (e != null) { err = e; stage = "error" } else stage = "idle"
+        }
+    }
+    DisposableEffect(stage) {
+        val ob = LifecycleEventObserver { _, ev -> if (ev == Lifecycle.Event.ON_RESUME && stage == "perm") { val u = info; if (u != null && Updater.canInstall(c)) begin(u) } }
+        lifecycle?.addObserver(ob); onDispose { lifecycle?.removeObserver(ob) }
+    }
+    val u = info ?: return
+    when (stage) {
+        "idle" -> AlertDialog(onDismissRequest = { info = null }, title = { Text("تحديث متاح: ${u.versionName}") },
+            text = { Text(u.notes.trim().take(500) + (if (u.size > 0) "\n\nالحجم: %.1f ميجا".format(u.size / 1048576.0) else "")) },
+            confirmButton = { TextButton(onClick = { if (Updater.canInstall(c)) begin(u) else { stage = "perm"; Updater.openInstallSettings(c) } }) { Text("تحديث الآن") } },
+            dismissButton = { TextButton(onClick = { info = null }) { Text("لاحقًا") } })
+        "perm" -> AlertDialog(onDismissRequest = { stage = "idle" }, title = { Text("محتاجين إذن مرة واحدة") },
+            text = { Text("شغّل \"السماح من المصدر ده\" وارجع، والتحميل هيكمل لوحده.") },
+            confirmButton = { TextButton(onClick = { Updater.openInstallSettings(c) }) { Text("افتح الإعدادات") } },
+            dismissButton = { TextButton(onClick = { stage = "idle" }) { Text("مش دلوقتي") } })
+        "downloading" -> AlertDialog(onDismissRequest = { }, title = { Text("بيحمّل التحديث") },
+            text = { Text("لما يخلص هتفتح شاشة التثبيت لوحدها.") },
+            confirmButton = { TextButton(onClick = { stage = "idle"; info = null }) { Text("تمام") } })
+        else -> AlertDialog(onDismissRequest = { stage = "idle" }, title = { Text("التحديث مكملش") }, text = { Text(err) },
+            confirmButton = { TextButton(onClick = { begin(u) }) { Text("حاول تاني") } },
+            dismissButton = { TextButton(onClick = { stage = "idle"; info = null }) { Text("قفل") } })
+    }
+}
