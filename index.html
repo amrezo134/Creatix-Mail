@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Creatix Mail للويب</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="root">
+  <div id="loading" class="center-view"><p class="muted">⏳ لحظة...</p></div>
+
+  <div id="loginView" class="center-view hidden">
+    <div class="card login-card">
+      <div class="logo">✉️ Creatix Mail</div>
+      <p class="muted">نسخة الويب، سجل دخول بنفس إيميل وباسورد Chatapp</p>
+      <input id="email" type="text" placeholder="الإيميل" autocomplete="username" dir="ltr">
+      <input id="password" type="password" placeholder="الباسورد" autocomplete="current-password">
+      <div id="loginError" class="error"></div>
+      <button id="loginBtn" class="primary">تسجيل الدخول</button>
+      <p class="muted small"><a href="privacy.html">سياسة الخصوصية</a></p>
+    </div>
+  </div>
+
+  <div id="gateView" class="center-view hidden">
+    <div class="card login-card">
+      <div class="logo">🔐 فتح الصندوق</div>
+      <p id="gateText" class="muted"></p>
+      <div id="gateWait" class="hidden">
+        <div id="gateCheck" class="bigcode"></div>
+        <p class="muted small">افتح Creatix Mail على جهازك الموثوق، هيظهر طلب بنفس الرقم. وافق عليه. أو استخدم الـ 12 كلمة.</p>
+      </div>
+      <div id="gatePhrase" class="hidden">
+        <p class="muted small">اكتب كلمات الاسترجاع (12 كلمة) أو الـ PIN القديم.</p>
+        <textarea id="secretInput" rows="3" dir="ltr" placeholder="الكلمات أو الـ PIN"></textarea>
+        <button id="secretBtn" class="primary">فتح</button>
+      </div>
+      <div id="gateNew" class="hidden">
+        <p class="muted">اتعمل لك مفتاح جديد. اكتب الكلمات دي في مكان آمن، هي الطريقة الوحيدة لفتح الصندوق لو فقدت أجهزتك. مش هتظهر تاني.</p>
+        <div id="newPhrase" class="phrase"></div>
+        <button id="newDone" class="primary">كتبتها، كمّل</button>
+      </div>
+      <button id="showPhraseBtn" class="link hidden">عندي الـ 12 كلمة</button>
+      <div id="gateError" class="error"></div>
+      <button id="gateLogout" class="link">تسجيل خروج</button>
+    </div>
+  </div>
+
+  <div id="mailApp" class="hidden">
+    <header>
+      <span class="logo-sm">✉️ Creatix Mail</span>
+      <span id="whoami" class="muted small"></span>
+      <span class="spacer"></span>
+      <button id="devBtn" class="link">🔐 الأجهزة<span id="reqBadge" class="badge hidden"></span></button>
+      <button id="logoutBtn" class="link">خروج</button>
+    </header>
+    <div id="devPanel" class="panel hidden">
+      <b>الأجهزة الموثوقة</b>
+      <div id="reqList"></div>
+      <div id="devList"></div>
+      <button id="newRecBtn" class="link">إنشاء كلمات استرجاع جديدة</button>
+      <div id="recOut" class="phrase hidden"></div>
+      <div id="devError" class="error"></div>
+    </div>
+    <div id="mailList"></div>
+    <p class="muted small" style="padding:8px"><a href="privacy.html">سياسة الخصوصية</a></p>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
