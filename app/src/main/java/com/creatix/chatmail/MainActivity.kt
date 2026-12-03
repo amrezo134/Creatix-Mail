@@ -34,8 +34,14 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra("copy_uid")?.let { PendingCopy.uid = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        intent?.getStringExtra("copy_uid")?.let { PendingCopy.uid = it }
         setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { MailRoot() } } }
     }
 }
@@ -59,6 +65,14 @@ private fun MailRoot() {
                     android.net.Uri.parse("package:" + c.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         } catch (_: Exception) { }
+    }
+    LaunchedEffect(screen) {
+        val u = PendingCopy.uid
+        if (screen == Screen.INBOX && u != null) {
+            PendingCopy.uid = null
+            val ok = try { CopyHelper.copyLatest(c, u) } catch (_: Exception) { false }
+            if (ok) Toast.makeText(c, "اتنسخ الكود", Toast.LENGTH_SHORT).show()
+        }
     }
     val canGoBack = MailApi.signedIn(c)
     fun done() { CheckWorker.schedule(c); ListenerService.start(c); version++; screen = Screen.LOCK }
