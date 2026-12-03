@@ -180,13 +180,10 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
                 step++
             }
             else -> {
-                if (pin.length < 4) { error = "الـ PIN من 4 لـ 6 أرقام"; return }
-                if (pin != pin2) { error = "الـ PINين مش متطابقين"; return }
                 busy = true
                 scope.launch {
                     try {
                         MailApi.signUp(c, first, last, "%04d-%02d-%02d".format(year.toInt(), month.toInt(), day.toInt()), gender, name, pass)
-                        try { MailApi.setupPin(c, MailApi.activeUid(c), pin) } catch (_: Exception) { }
                         Toast.makeText(c, "اتعمل الإيميل: ${name.trim().lowercase()}@${MailApi.DOMAIN}", Toast.LENGTH_LONG).show()
                         onDone()
                     } catch (e: Exception) {
@@ -242,15 +239,8 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
             }
             else -> {
-                Text("اعمل PIN للميل")
-                Text("رقم سري من 4 لـ 6 أرقام غير الباسورد: هيفتح بيه التطبيق، وأكوادك هتتشفر بيه. لو نسيته الأكواد المتشفرة مش بترجع.", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, label = { Text("الـ PIN") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(pin2, { pin2 = it.filter(Char::isDigit).take(6) }, label = { Text("أكد الـ PIN") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
+                Text("جاهز")
+                Text("هيتعمل الإيميل وجهازك ده بيبقى أول جهاز موثوق. وبعدها هتاخد 12 كلمة استرجاع تحفظها. مفيش PIN.", style = MaterialTheme.typography.bodySmall)
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -262,26 +252,40 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
     }
 }
 
-/** شاشة القفل: التطبيق ميفتحش غير بالـ PIN بتاع الحساب المختار. */
+/** بوابة الجهاز: جهاز موثوق = بيفتح لوحده. جهاز جديد = طلب موافقة من جهاز موثوق، أو كلمات الاسترجاع. */
 @Composable
 private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged: () -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var uid by remember { mutableStateOf(MailApi.activeUid(c)) }
-    var pin by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(true) }
+    var gate by remember { mutableStateOf<DeviceTrust.Gate?>(null) }
+    var showSecret by remember { mutableStateOf(false) }
+    var secret by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var phrase by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var attempt by remember { mutableStateOf(0) }
     val accounts = MailApi.accounts(c)
-    LaunchedEffect(uid) {
-        busy = true; error = null; pin = ""
-        val has = try { MailApi.ensurePinBlob(c, uid) } catch (_: Exception) { MailApi.hasPin(c, uid) }
-        busy = false
-        if (!has) onNeedPin() else if (MailApi.isUnlocked(uid)) onUnlocked()
+    LaunchedEffect(uid, attempt) {
+        error = null; gate = null; showSecret = false; secret = ""
+        val g = try { DeviceTrust.gate(c, uid) } catch (e: Exception) { error = e.message ?: "جرب تاني"; null }
+        when (g) {
+            is DeviceTrust.Gate.Ready -> { ListenerService.start(c); onUnlocked() }
+            is DeviceTrust.Gate.NewPhrase -> { phrase = g.phrase; gate = g }
+            is DeviceTrust.Gate.Wait -> {
+                gate = g
+                while (true) {
+                    delay(3000)
+                    if (try { DeviceTrust.pollGrant(c, uid) } catch (_: Exception) { false }) { ListenerService.start(c); onUnlocked(); break }
+                }
+            }
+            null -> {}
+            else -> gate = g
+        }
     }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("التطبيق مقفول \uD83D\uDD12", fontSize = 26.sp)
-        Spacer(Modifier.height(4.dp))
+    Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+        Text("Creatix Mail \uD83D\uDD12", fontSize = 26.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(accounts.firstOrNull { it.uid == uid }?.email ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             if (accounts.size > 1) {
@@ -297,20 +301,79 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
             }
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, label = { Text("الـ PIN") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Spacer(Modifier.height(12.dp))
-        Button(enabled = !busy && pin.length >= 4, onClick = {
-            busy = true; error = null
-            scope.launch {
-                val e = MailApi.unlock(c, uid, pin)
-                busy = false
-                if (e == null) onUnlocked() else { error = e; pin = "" }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = { attempt++ }) { Text("حاول تاني") } }
+        val g = gate
+        if (g == null && error == null) Text("ثواني...")
+        val ph = phrase
+        if (ph != null) {
+            Text("كلمات الاسترجاع بتاعتك", fontSize = 20.sp)
+            Text("اكتبها أو احفظها في مكان آمن. دي الطريقة الوحيدة ترجع بيها لو ضاعت كل أجهزتك، ومش هتتعرض تاني. أي حد معاه الكلمات يقدر يدخل على أكوادك.", style = MaterialTheme.typography.bodySmall)
+            Card(Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Text(ph, Modifier.padding(16.dp), fontSize = 18.sp) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val cm = c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("recovery", ph)); Toast.makeText(c, "اتنسخت", Toast.LENGTH_SHORT).show()
+                }) { Text("نسخ") }
+                OutlinedButton(onClick = {
+                    val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(android.content.Intent.EXTRA_SUBJECT, "Creatix Mail recovery words")
+                        .putExtra(android.content.Intent.EXTRA_TEXT, "Creatix Mail recovery words for " + (accounts.firstOrNull { it.uid == uid }?.email ?: "") + ":\n" + ph)
+                    c.startActivity(android.content.Intent.createChooser(i, "حفظ ككلمات / ملف").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("حفظ / مشاركة") }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "ثواني..." else "فتح") }
+            var saved by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(saved, { saved = it }); Text("حفظت الكلمات") }
+            Button(enabled = saved, onClick = { phrase = null; ListenerService.start(c); onUnlocked() }, modifier = Modifier.fillMaxWidth()) { Text("كمّل") }
+        } else if (g is DeviceTrust.Gate.Wait && !showSecret) {
+            Text("ده جهاز جديد على الحساب. بعتنا طلب لجهازك الموثوق.", fontSize = 18.sp)
+            Text("رقم التأكيد: ${g.check}", fontSize = 28.sp)
+            Text("افتح Creatix Mail على جهازك الأصلي واضغط قبول (لازم الرقم يكون نفسه). الصفحة دي هتفتح لوحدها.", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { showSecret = true }) { Text("معنديش الجهاز الأصلي: كلمات الاسترجاع") }
+        } else if (g is DeviceTrust.Gate.NeedSecret || showSecret) {
+            val mig = (g as? DeviceTrust.Gate.NeedSecret)?.migration == true
+            Text(if (mig) "تحديث مهم: اكتب الـ PIN القديم مرة واحدة، وهنديك كلمات استرجاع بدله." else "اكتب كلمات الاسترجاع (12 كلمة)", style = MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(secret, { secret = it }, label = { Text(if (mig) "الـ PIN" else "الكلمات") }, modifier = Modifier.fillMaxWidth())
+            Button(enabled = !busy && secret.isNotBlank(), onClick = {
+                busy = true; error = null
+                scope.launch {
+                    var np: String? = null
+                    val e = DeviceTrust.openWithSecret(c, uid, secret) { np = it }
+                    busy = false
+                    if (e != null) { error = e; secret = "" }
+                    else if (np != null) { phrase = np; gate = DeviceTrust.Gate.NewPhrase(np!!) }
+                    else { ListenerService.start(c); onUnlocked() }
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "ثواني..." else "فتح") }
+        } else if (g is DeviceTrust.Gate.Stuck) {
+            Text(g.msg, color = MaterialTheme.colorScheme.error)
+        }
         TextButton(onClick = { MailApi.signOut(c, uid); onChanged() }) { Text("خروج من الحساب") }
+    }
+}
+
+/** طلبات الأجهزة الجديدة: قبول أو رفض (بيظهر فوق الوارد). */
+@Composable
+private fun DeviceRequests(uid: String) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var reqs by remember { mutableStateOf<List<DeviceTrust.Dev>>(emptyList()) }
+    LaunchedEffect(uid) {
+        while (true) {
+            reqs = try { if (DeviceTrust.loadLocal(c, uid)) DeviceTrust.readDoc(c, uid).reqs else emptyList() } catch (_: Exception) { reqs }
+            delay(5000)
+        }
+    }
+    reqs.forEach { r ->
+        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                Text("جهاز جديد عايز يدخل: ${r.name}", fontSize = 16.sp)
+                Text("رقم التأكيد: ${DeviceTrust.checkCode(r.pub)} (لازم يطابق اللي ظاهر على الجهاز الجديد)", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { scope.launch { try { DeviceTrust.approve(c, uid, r); reqs = reqs - r; Toast.makeText(c, "اتقبل", Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(c, e.message ?: "فشل", Toast.LENGTH_LONG).show() } } }) { Text("قبول") }
+                    OutlinedButton(onClick = { scope.launch { try { DeviceTrust.reject(c, uid, r.id); reqs = reqs - r } catch (_: Exception) { } } }) { Text("رفض") }
+                }
+            }
+        }
     }
 }
 
@@ -379,6 +442,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
     val fmt = remember { SimpleDateFormat("d/M HH:mm", Locale.getDefault()) }
     val accounts = MailApi.accounts(c)
     Column(Modifier.fillMaxSize().padding(16.dp)) {
+        DeviceRequests(uid)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("الوارد", fontSize = 24.sp)
@@ -392,7 +456,6 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
                             onClick = { menu = false; if (a.uid != uid) { MailApi.setActive(c, a.uid); onLocked() } })
                     }
                     if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text("+ إضافة إيميل") }, onClick = { menu = false; onAdd() })
-                    DropdownMenuItem(text = { Text("قفل التطبيق") }, onClick = { menu = false; MailApi.lock(uid); onLocked() })
                     DropdownMenuItem(text = { Text("خروج من الحساب الحالي") }, onClick = { menu = false; MailApi.signOut(c, uid); onChanged() })
                 }
             }

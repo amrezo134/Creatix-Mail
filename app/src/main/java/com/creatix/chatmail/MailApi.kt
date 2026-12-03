@@ -25,12 +25,12 @@ data class MailItem(val id: String, val code: String, val purpose: String, val f
  * ويقرا قاعدة البيانات مباشرة يشوف نص مشفر من غير الـ PIN.
  */
 object MailApi {
-    private val http = OkHttpClient.Builder()
+    internal val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
 
     private fun key(c: Context) = c.getString(c.resources.getIdentifier("firebase_api_key", "string", c.packageName))
     private fun project(c: Context) = c.getString(c.resources.getIdentifier("firebase_project_id", "string", c.packageName))
-    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("mail", Context.MODE_PRIVATE)
+    internal fun prefs(c: Context) = c.applicationContext.getSharedPreferences("mail", Context.MODE_PRIVATE)
 
     const val MAX_ACCOUNTS = 6
     const val DOMAIN = "chat.com"
@@ -42,7 +42,7 @@ object MailApi {
     private val tokens = HashMap<String, Pair<String, Long>>()
 
     /** المفاتيح الخاصة بعد فكها بالـ PIN: في الذاكرة بس، بتتمسح مع قفل التطبيق أو خروجه. */
-    private val privKeys = HashMap<String, java.security.PrivateKey>()
+    internal val privKeys = HashMap<String, java.security.PrivateKey>()
 
     fun accounts(c: Context): List<Account> = try {
         val a = org.json.JSONArray(prefs(c).getString("accounts", "[]"))
@@ -136,7 +136,7 @@ object MailApi {
         }
     }
 
-    private suspend fun token(c: Context, uid: String): String = withContext(Dispatchers.IO) {
+    internal suspend fun token(c: Context, uid: String): String = withContext(Dispatchers.IO) {
         val cached = tokens[uid]
         if (cached != null && System.currentTimeMillis() - cached.second < 50 * 60 * 1000L) return@withContext cached.first
         val acc = accounts(c).firstOrNull { it.uid == uid } ?: throw Exception("سجل دخول الأول")
@@ -154,7 +154,7 @@ object MailApi {
         }
     }
 
-    private fun base(c: Context) = "https://firestore.googleapis.com/v1/projects/${project(c)}/databases/(default)/documents"
+    internal fun base(c: Context) = "https://firestore.googleapis.com/v1/projects/${project(c)}/databases/(default)/documents"
 
     private fun str(f: JSONObject, k: String) = f.optJSONObject(k)?.optString("stringValue").orEmpty()
 
@@ -192,10 +192,10 @@ object MailApi {
 
     // ================= حماية الـ PIN وتشفير الأكواد =================
 
-    private fun b64e(b: ByteArray): String = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
-    private fun b64d(s: String): ByteArray = android.util.Base64.decode(s, android.util.Base64.NO_WRAP)
+    internal fun b64e(b: ByteArray): String = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
+    internal fun b64d(s: String): ByteArray = android.util.Base64.decode(s, android.util.Base64.NO_WRAP)
 
-    private fun pinKey(pin: String, salt: ByteArray): javax.crypto.spec.SecretKeySpec {
+    internal fun pinKey(pin: String, salt: ByteArray): javax.crypto.spec.SecretKeySpec {
         val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, PIN_ITERATIONS, 256)
         val skf = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
         return javax.crypto.spec.SecretKeySpec(skf.generateSecret(spec).encoded, "AES")
@@ -210,6 +210,12 @@ object MailApi {
             String(cipher.doFinal(b64d(ct)), Charsets.UTF_8)
         } catch (_: Exception) { MASKED }
     }
+
+    fun unlockWithKey(uid: String, pkcs8: ByteArray): Boolean = try {
+        privKeys[uid] = java.security.KeyFactory.getInstance("RSA").generatePrivate(java.security.spec.PKCS8EncodedKeySpec(pkcs8)); true
+    } catch (_: Exception) { false }
+    fun privateKeyBytes(uid: String): ByteArray? = privKeys[uid]?.encoded
+    fun setKeyPair(uid: String, kp: java.security.KeyPair) { privKeys[uid] = kp.private }
 
     fun isUnlocked(uid: String) = privKeys.containsKey(uid)
     fun lock(uid: String) { privKeys.remove(uid) }
@@ -311,7 +317,7 @@ object MailApi {
             val lockMin = when { fails < 5 -> 0; fails < 10 -> 5; fails < 15 -> 30; else -> 120 }
             val until = if (lockMin > 0) now + lockMin * 60_000L else 0L
             savePinState(c, uid, fails, until)
-            if (lockMin > 0) "محاولات كتير غلط، اتقفل $lockMin دقيقة" else "الـ PIN غلط (باقي ${5 - fails} قبل قفل 5 دقايق)"
+            if (lockMin > 0) "محاولات كتير غلط، اتقفل $lockMin دقيقة" else "غلط (باقي ${5 - fails} قبل قفل 5 دقايق)"
         }
     }
 }

@@ -30,6 +30,7 @@
                 android:value="Instant verification code delivery" />
         </service>
         <receiver android:name=".CopyReceiver" android:exported="false" />
+        <receiver android:name=".DeviceActionReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
