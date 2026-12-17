@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -76,31 +77,6 @@ fun RaslHeader(subtitle: String? = null, trailing: (@Composable () -> Unit)? = n
             )
         }
         trailing?.invoke()
-    }
-}
-
-/** الشعار الكامل: العلامة + اسم التطبيق بلغة الجهاز + RASL MAIL تحته. */
-@Composable
-fun BrandLockup(onDarkTile: Boolean = true) {
-    val name = stringResource(R.string.app_name)
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(MaterialTheme.shapes.extraLarge)
-            .background(if (onDarkTile) androidx.compose.ui.graphics.Color(0xFF0F0F17) else MaterialTheme.colorScheme.surfaceVariant)
-            .padding(vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        RaslMark(56.dp)
-        Spacer(Modifier.height(14.dp))
-        Text(name, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFFF2F2F7))
-        if (name != "RASL MAIL") Text(
-            "RASL MAIL",
-            fontSize = 11.sp,
-            letterSpacing = 4.sp,
-            color = androidx.compose.ui.graphics.Color(0xFF9A9AA8),
-            modifier = Modifier.padding(top = 6.dp)
-        )
     }
 }
 
@@ -199,5 +175,18 @@ fun WelcomeContent(
             color = MaterialTheme.colorScheme.error
         )
         if (canGoBack) TextButton(onClick = onBack) { Text("رجوع للوارد") }
+    }
+}
+
+/** الشعار الكامل من الملف المرسوم (outlines) بدل النسخة اللي بتترسم بالكود. */
+@Composable
+fun BrandLockup() {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(
+            painter = painterResource(R.drawable.rasl_mail_lockup),
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth(0.62f).clip(RoundedCornerShape(28.dp)),
+            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
+        )
     }
 }
