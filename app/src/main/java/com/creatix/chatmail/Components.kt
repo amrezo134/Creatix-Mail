@@ -73,7 +73,7 @@ fun RaslHeader(subtitle: String? = null, trailing: (@Composable () -> Unit)? = n
     }
 }
 
-/** الشعار الكامل: العلامة + رَسْل بريد + RASL MAIL (زي اللوك-أب). */
+/** الشعار الكامل: العلامة + بريد رَسْل + RASL MAIL (زي اللوك-أب). */
 @Composable
 fun BrandLockup(onDarkTile: Boolean = true) {
     val name = stringResource(R.string.app_name)
