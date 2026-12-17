@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">رَسْل بريد</string>
+    <string name="channel_listener">استقبال الأكواد</string>
+    <string name="channel_devices">طلبات الأجهزة</string>
+    <string name="channel_codes">أكواد التحقق</string>
+    <string name="notif_service_title">%1$s شغال</string>
+    <string name="notif_service_text">بيستنى أكواد التحقق</string>
+    <string name="notif_new_code">كود جديد: %1$s</string>
+    <string name="notif_masked_code">وصلك كود جديد (افتح التطبيق بالـ PIN)</string>
+    <string name="notif_code_fallback">كود تحقق من Chatapp</string>
+    <string name="notif_new_device_title">جهاز جديد عايز يدخل حسابك</string>
+    <string name="notif_copy_action">نسخ الكود</string>
+    <string name="notif_copy_open_action">افتح بالـ PIN وانسخ</string>
+    <string name="action_accept">قبول</string>
+    <string name="action_reject">رفض</string>
+    <string name="share_recovery_subject">كلمات استرجاع %1$s</string>
+    <string name="share_recovery_text">كلمات استرجاع %1$s للحساب %2$s</string>
+    <string name="update_download_title">تحديث %1$s %2$s</string>
+</resources>

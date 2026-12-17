@@ -66,7 +66,7 @@ object Updater {
 
     fun startDownload(c: Context, u: MailUpdate): Long? = try {
         fileFor(c, u).delete()
-        val rq = DownloadManager.Request(Uri.parse(u.apkUrl)).setTitle("تحديث Creatix Mail ${u.versionName}")
+        val rq = DownloadManager.Request(Uri.parse(u.apkUrl)).setTitle(c.getString(R.string.update_download_title, c.getString(R.string.app_name), u.versionName))
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(c, Environment.DIRECTORY_DOWNLOADS, fileFor(c, u).name)
