@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -178,12 +179,13 @@ fun WelcomeContent(
     }
 }
 
-/** الشعار الكامل من الملف المرسوم (outlines) بدل النسخة اللي بتترسم بالكود. */
+/** الشعار الكامل من الملف المرسوم، في كارت بيتقلب مع الثيم: غامق على الغامق، فاتح على الفاتح. */
 @Composable
 fun BrandLockup() {
+    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Image(
-            painter = painterResource(R.drawable.rasl_mail_lockup),
+            painter = painterResource(if (darkTheme) R.drawable.rasl_mail_lockup else R.drawable.rasl_mail_lockup_light),
             contentDescription = null,
             modifier = Modifier.fillMaxWidth(0.62f).clip(RoundedCornerShape(28.dp)),
             contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
