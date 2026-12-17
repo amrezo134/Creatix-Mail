@@ -33,7 +33,10 @@ object MailApi {
     internal fun prefs(c: Context) = c.applicationContext.getSharedPreferences("mail", Context.MODE_PRIVATE)
 
     const val MAX_ACCOUNTS = 6
-    const val DOMAIN = "chat.com"
+    /** النطاق اللي بیتاخده أي حساب جديد. */
+    const val DOMAIN = "rasl.com"
+    /** نطاقات الحسابات القديمة — لسه بتشتغل عادي، مفيش أي حاجة بترفضها. */
+    val LEGACY_DOMAINS = listOf("chat.com")
     const val MASKED = "••••••"
     private const val PIN_ITERATIONS = 100_000
 
@@ -105,7 +108,8 @@ object MailApi {
         }
     }
 
-    /** إنشاء إيميل جديد جوه التطبيق: حساب Firebase بإيميل name@chat.com + مستند مستخدم عشان يشتغل في Chatapp. */
+    /** إنشاء إيميل جديد جوه التطبيق: حساب Firebase بإيميل name@rasl.com + مستند مستخدم عشان يشتغل في Chatapp.
+     *  الحسابات القديمة على chat.com زي ما هي: Firebase Auth مش بيفرّق بين النطاقين، ومفيش أي تحقق بيرفضهم. */
     suspend fun signUp(c: Context, first: String, last: String, birth: String, gender: String, name: String, password: String) = withContext(Dispatchers.IO) {
         if (accounts(c).size >= MAX_ACCOUNTS) throw Exception("وصلت للحد الأقصى: $MAX_ACCOUNTS إيميلات على الجهاز")
         val email = "${name.trim().lowercase()}@$DOMAIN"
