@@ -52,7 +52,7 @@ class CheckWorker(private val ctx: Context, params: WorkerParameters) : Coroutin
                 PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java).putExtra("copy_uid", uid).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             fresh.take(3).forEachIndexed { i, m ->
                 nm.notify((uid.hashCode() and 0xFFFF) * 10 + i, NotificationCompat.Builder(c, "codes")
-                    .setSmallIcon(R.drawable.ic_stat_rasl_mail)
+                    .setSmallIcon(R.drawable.ic_rasl_mail_notification)
                     .setContentTitle(if (m.code == MailApi.MASKED) c.getString(R.string.notif_masked_code) else c.getString(R.string.notif_new_code, m.code))
                     .setContentText(m.purpose.ifBlank { c.getString(R.string.notif_code_fallback) } + " · " + (MailApi.accounts(c).firstOrNull { it.uid == uid }?.email ?: ""))
                     .addAction(0, if (unlocked) c.getString(R.string.notif_copy_action) else c.getString(R.string.notif_copy_open_action), copyPi)

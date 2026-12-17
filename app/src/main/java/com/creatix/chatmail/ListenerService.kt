@@ -17,7 +17,7 @@ class ListenerService : Service() {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("listener", getString(R.string.channel_listener), NotificationManager.IMPORTANCE_MIN))
         val n = NotificationCompat.Builder(this, "listener")
-            .setSmallIcon(R.drawable.ic_stat_rasl_mail)
+            .setSmallIcon(R.drawable.ic_rasl_mail_notification)
             .setContentTitle(getString(R.string.notif_service_title, getString(R.string.app_name)))
             .setContentText(getString(R.string.notif_service_text))
             .setOngoing(true).setPriority(NotificationCompat.PRIORITY_MIN).build()
@@ -53,7 +53,7 @@ class ListenerService : Service() {
             }
             val open = PendingIntent.getActivity(c, 3, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             nm.notify(("dev" + r.id).hashCode(), NotificationCompat.Builder(c, "devices")
-                .setSmallIcon(R.drawable.ic_stat_rasl_mail)
+                .setSmallIcon(R.drawable.ic_rasl_mail_notification)
                 .setContentTitle(getString(R.string.notif_new_device_title))
                 .setContentText(r.name + " · رقم التأكيد " + DeviceTrust.checkCode(r.pub))
                 .addAction(act("ok", 10)).addAction(act("no", 20))
