@@ -1,5 +1,6 @@
 package com.creatix.chatmail
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -7,15 +8,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -73,31 +80,6 @@ fun RaslHeader(subtitle: String? = null, trailing: (@Composable () -> Unit)? = n
     }
 }
 
-/** الشعار الكامل: العلامة + بريد رَسْل + RASL MAIL (زي اللوك-أب). */
-@Composable
-fun BrandLockup(onDarkTile: Boolean = true) {
-    val name = stringResource(R.string.app_name)
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(MaterialTheme.shapes.extraLarge)
-            .background(if (onDarkTile) androidx.compose.ui.graphics.Color(0xFF0F0F17) else MaterialTheme.colorScheme.surfaceVariant)
-            .padding(vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        RaslMark(56.dp)
-        Spacer(Modifier.height(14.dp))
-        Text(name, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFFF2F2F7))
-        if (name != "RASL MAIL") Text(
-            "RASL MAIL",
-            fontSize = 11.sp,
-            letterSpacing = 4.sp,
-            color = androidx.compose.ui.graphics.Color(0xFF9A9AA8),
-            modifier = Modifier.padding(top = 6.dp)
-        )
-    }
-}
-
 /** صف وارد واحد: أفاتار محايد، الكود، والسطر اللي تحته. */
 @Composable
 fun MailRow(
@@ -137,7 +119,7 @@ fun MailRow(
             )
             if (time.isNotBlank()) Text(time, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (pinned) Text("📌", fontSize = 12.sp)
+        if (pinned) Box(Modifier.padding(end = 8.dp).size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
         TextButton(onClick = onCopy) { Text("نسخ", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
         Box {
             TextButton(onClick = { menu = true }) {
@@ -148,5 +130,63 @@ fun MailRow(
                 DropdownMenuItem(text = { Text("حذف") }, onClick = { menu = false; onDelete() })
             }
         }
+    }
+}
+
+/** شاشة البداية: الشعار، سطر التعريف، وزرارين في النص: إنشاء إيميل جديد، أو دخول لحساب موجود. */
+@Composable
+fun WelcomeContent(
+    canGoBack: Boolean,
+    accountCount: Int,
+    maxAccounts: Int,
+    onSignup: () -> Unit,
+    onLogin: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        BrandLockup()
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "إيميل مجاني لحسابات Chatapp. هنا بتستلم أكواد التحقق.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onSignup, enabled = accountCount < maxAccounts, modifier = Modifier.fillMaxWidth()) {
+            Text("إنشاء إيميل جديد", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onLogin,
+            enabled = accountCount < maxAccounts,
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground)
+        ) {
+            Text("عندي إيميل، دخول", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
+        if (accountCount >= maxAccounts) Text(
+            "وصلت للحد الأقصى (" + maxAccounts + " إيميلات على الجهاز)",
+            color = MaterialTheme.colorScheme.error
+        )
+        if (canGoBack) TextButton(onClick = onBack) { Text("رجوع للوارد") }
+    }
+}
+
+/** الشعار الكامل من الملف المرسوم (outlines) بدل النسخة اللي بتترسم بالكود. */
+@Composable
+fun BrandLockup() {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(
+            painter = painterResource(R.drawable.rasl_mail_lockup),
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth(0.62f).clip(RoundedCornerShape(28.dp)),
+            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
+        )
     }
 }
