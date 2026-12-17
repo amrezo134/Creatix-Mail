@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 
 data class MailUpdate(val versionName: String, val apkUrl: String, val size: Long, val sha256: String, val notes: String)
 
-/** تحديث من جوه التطبيق: بيسأل GitHub عن آخر Release لـ Creatix-Mail، بينزّل الـ APK ويفتح مُثبّت النظام. */
+/** تحديث من جوه التطبيق: بيقرا مانيفست آخر نسخة من ريبو التحميل العام، بينزّل الـ APK ويفتح مُثبّت النظام. */
 object Updater {
     private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
     private fun parts(v: String) = v.split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
@@ -42,22 +42,18 @@ object Updater {
 
     suspend fun check(c: Context): MailUpdate? = withContext(Dispatchers.IO) {
         try {
-            val req = Request.Builder().url("https://api.github.com/repos/amrezo134/Creatix-Mail/releases/latest")
-                .header("Accept", "application/vnd.github+json").build()
+            // المانيفست العام (ريبو creatix-mail-downloads) — الريبو اللي فيه الكود بقى خاص
+            val req = Request.Builder()
+                .url("https://github.com/amrezo134/creatix-mail-downloads/releases/download/latest/latest.json")
+                .header("Accept", "application/json").build()
             http.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) return@withContext null
                 val j = JSONObject(r.body?.string().orEmpty())
-                val ver = j.optString("tag_name").substringAfterLast("_v").removePrefix("v")
+                val ver = j.optString("versionName").removePrefix("v")
                 if (ver.isBlank() || !newer(ver, installedName(c))) return@withContext null
-                val assets = j.optJSONArray("assets") ?: return@withContext null
-                for (i in 0 until assets.length()) {
-                    val a = assets.getJSONObject(i)
-                    if (a.optString("name").endsWith(".apk")) {
-                        return@withContext MailUpdate(ver, a.optString("browser_download_url"), a.optLong("size"),
-                            a.optString("digest").removePrefix("sha256:"), j.optString("body"))
-                    }
-                }
-                null
+                val url = j.optString("apkUrl")
+                if (url.isBlank()) return@withContext null
+                MailUpdate(ver, url, j.optLong("size"), j.optString("sha256"), j.optString("notes"))
             }
         } catch (_: Exception) { null }
     }
