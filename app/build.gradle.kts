@@ -34,6 +34,12 @@ android {
         debug {
             if (hasCiKeystore) signingConfig = signingConfigs.getByName("ci")
         }
+        release {
+            // نسخة الإصدار بتتوقّع بنفس مفتاح CI الثابت عشان تتحمّل فوق النسخ القديمة
+            if (hasCiKeystore) signingConfig = signingConfigs.getByName("ci")
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
     }
 
     compileOptions {
