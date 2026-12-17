@@ -137,7 +137,7 @@ fun MailRow(
             )
             if (time.isNotBlank()) Text(time, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (pinned) Text("📌", fontSize = 12.sp)
+        if (pinned) Box(Modifier.padding(end = 8.dp).size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
         TextButton(onClick = onCopy) { Text("نسخ", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
         Box {
             TextButton(onClick = { menu = true }) {
