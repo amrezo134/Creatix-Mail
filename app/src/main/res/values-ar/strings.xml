@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">رَسْل بريد</string>
+    <string name="app_name">بريد رَسْل</string>
     <string name="channel_listener">استقبال الأكواد</string>
     <string name="channel_devices">طلبات الأجهزة</string>
     <string name="channel_codes">أكواد التحقق</string>

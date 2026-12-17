@@ -93,19 +93,14 @@ private fun MailRoot() {
 @Composable
 private fun WelcomeScreen(canGoBack: Boolean, onLogin: () -> Unit, onSignup: () -> Unit, onBack: () -> Unit) {
     val c = LocalContext.current
-    val n = MailApi.accounts(c).size
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        BrandLockup()
-        Spacer(Modifier.height(24.dp))
-        Text("إيميل مجاني لحسابات Chatapp. هنا بتستلم أكواد التحقق.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(20.dp))
-        Button(onClick = onSignup, enabled = n < MailApi.MAX_ACCOUNTS, modifier = Modifier.fillMaxWidth()) { Text("إنشاء إيميل جديد") }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onLogin, enabled = n < MailApi.MAX_ACCOUNTS, modifier = Modifier.fillMaxWidth()) { Text("عندي إيميل، دخول") }
-        if (n >= MailApi.MAX_ACCOUNTS) Text("وصلت للحد الأقصى (${MailApi.MAX_ACCOUNTS} إيميلات على الجهاز)", color = MaterialTheme.colorScheme.error)
-        if (canGoBack) TextButton(onClick = onBack) { Text("رجوع للوارد") }
-    }
+    WelcomeContent(
+        canGoBack = canGoBack,
+        accountCount = MailApi.accounts(c).size,
+        maxAccounts = MailApi.MAX_ACCOUNTS,
+        onSignup = onSignup,
+        onLogin = onLogin,
+        onBack = onBack
+    )
 }
 
 @Composable
