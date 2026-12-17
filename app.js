@@ -297,9 +297,19 @@ async function doLogout() {
 }
 $("logoutBtn").onclick = doLogout;
 $("loginBtn").onclick = async () => {
-  const err = $("loginError"); err.textContent = ""; let em = $("email").value.trim(); if (em && !em.includes("@")) em += "@chat.com";
-  try { await setPersistence(auth, browserLocalPersistence); await signInWithEmailAndPassword(auth, em, $("password").value); $("password").value = ""; }
-  catch (e) { err.textContent = friendlyError(e); }
+  const err = $("loginError"); err.textContent = "";
+  const typed = $("email").value.trim(); const pw = $("password").value;
+  // الحسابات الجديدة بقت على rasl.com، والقديمة على chat.com — لو الكاتب كتب الاسم بس بنجرب الاتنين
+  const tries = typed.includes("@") ? [typed] : [`${typed}@rasl.com`, `${typed}@chat.com`];
+  let last = null;
+  try {
+    await setPersistence(auth, browserLocalPersistence);
+    for (const em of tries) {
+      try { await signInWithEmailAndPassword(auth, em, pw); $("password").value = ""; return; }
+      catch (e) { last = e; }
+    }
+    err.textContent = friendlyError(last);
+  } catch (e) { err.textContent = friendlyError(e); }
 };
 $("password").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
 onAuthStateChanged(auth, (u) => { me = u; if (!u) { show("login"); return; } runGate(); });
