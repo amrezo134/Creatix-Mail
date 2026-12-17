@@ -43,7 +43,7 @@ class CheckWorker(private val ctx: Context, params: WorkerParameters) : Coroutin
             if (fresh.isEmpty()) return
             p.edit().putLong("lastSeenAt_$uid", newest).apply()
             val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(NotificationChannel("codes", "أكواد التحقق", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel("codes", c.getString(R.string.channel_codes), NotificationManager.IMPORTANCE_HIGH))
             val pi = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val unlocked = MailApi.isUnlocked(uid)
             val copyPi = if (unlocked)
@@ -52,10 +52,10 @@ class CheckWorker(private val ctx: Context, params: WorkerParameters) : Coroutin
                 PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java).putExtra("copy_uid", uid).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             fresh.take(3).forEachIndexed { i, m ->
                 nm.notify((uid.hashCode() and 0xFFFF) * 10 + i, NotificationCompat.Builder(c, "codes")
-                    .setSmallIcon(android.R.drawable.ic_dialog_email)
-                    .setContentTitle(if (m.code == MailApi.MASKED) "وصلك كود جديد (افتح التطبيق بالـ PIN)" else "كود جديد: ${m.code}")
-                    .setContentText(m.purpose.ifBlank { "كود تحقق من Chatapp" } + " · " + (MailApi.accounts(c).firstOrNull { it.uid == uid }?.email ?: ""))
-                    .addAction(0, if (unlocked) "نسخ الكود" else "افتح بالـ PIN وانسخ", copyPi)
+                    .setSmallIcon(R.drawable.ic_stat_rasl_mail)
+                    .setContentTitle(if (m.code == MailApi.MASKED) c.getString(R.string.notif_masked_code) else c.getString(R.string.notif_new_code, m.code))
+                    .setContentText(m.purpose.ifBlank { c.getString(R.string.notif_code_fallback) } + " · " + (MailApi.accounts(c).firstOrNull { it.uid == uid }?.email ?: ""))
+                    .addAction(0, if (unlocked) c.getString(R.string.notif_copy_action) else c.getString(R.string.notif_copy_open_action), copyPi)
                     .setContentIntent(pi).setAutoCancel(true).build())
             }
         }

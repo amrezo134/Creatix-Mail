@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent?.getStringExtra("copy_uid")?.let { PendingCopy.uid = it }
-        setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { MailRoot() } } }
+        setContent { RaslMailTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MailRoot() } } }
     }
 }
 
@@ -94,8 +95,10 @@ private fun WelcomeScreen(canGoBack: Boolean, onLogin: () -> Unit, onSignup: () 
     val c = LocalContext.current
     val n = MailApi.accounts(c).size
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("Creatix Mail", fontSize = 28.sp)
-        Text("إيميل مجاني لحسابات Chatapp. هنا بتستلم أكواد التحقق.", style = MaterialTheme.typography.bodyMedium)
+        BrandLockup()
+        Spacer(Modifier.height(24.dp))
+        Text("إيميل مجاني لحسابات Chatapp. هنا بتستلم أكواد التحقق.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
         Button(onClick = onSignup, enabled = n < MailApi.MAX_ACCOUNTS, modifier = Modifier.fillMaxWidth()) { Text("إنشاء إيميل جديد") }
         Spacer(Modifier.height(8.dp))
@@ -229,7 +232,7 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
                 Text("اختار اسم الإيميل")
                 OutlinedTextField(name, { name = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '_' } }, label = { Text("اسم الإيميل") },
                     singleLine = true, suffix = { Text("@${MailApi.DOMAIN}") }, modifier = Modifier.fillMaxWidth())
-                Text("هتدخل بيه على Chatapp وCreatix Mail.", style = MaterialTheme.typography.bodySmall)
+                Text("هتدخل بيه على Chatapp و" + stringResource(R.string.app_name) + ".", style = MaterialTheme.typography.bodySmall)
             }
             4 -> {
                 Text("اعمل باسورد")
@@ -286,7 +289,7 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
         }
     }
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
-        Text("Creatix Mail \uD83D\uDD12", fontSize = 26.sp)
+        RaslHeader(subtitle = "القفل")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(accounts.firstOrNull { it.uid == uid }?.email ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             if (accounts.size > 1) {
@@ -317,8 +320,9 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
                 }) { Text("نسخ") }
                 OutlinedButton(onClick = {
                     val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(android.content.Intent.EXTRA_SUBJECT, "Creatix Mail recovery words")
-                        .putExtra(android.content.Intent.EXTRA_TEXT, "Creatix Mail recovery words for " + (accounts.firstOrNull { it.uid == uid }?.email ?: "") + ":\n" + ph)
+                        .putExtra(android.content.Intent.EXTRA_SUBJECT, c.getString(R.string.share_recovery_subject, c.getString(R.string.app_name)))
+                        .putExtra(android.content.Intent.EXTRA_TEXT, c.getString(R.string.share_recovery_text,
+                            c.getString(R.string.app_name), accounts.firstOrNull { it.uid == uid }?.email ?: "") + ":\n" + ph)
                     c.startActivity(android.content.Intent.createChooser(i, "حفظ ككلمات / ملف").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }) { Text("حفظ / مشاركة") }
             }
@@ -442,48 +446,50 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
     }
     val fmt = remember { SimpleDateFormat("d/M HH:mm", Locale.getDefault()) }
     val accounts = MailApi.accounts(c)
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        DeviceRequests(uid)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("الوارد", fontSize = 24.sp)
-                Text(accounts.firstOrNull { it.uid == uid }?.email ?: "", style = MaterialTheme.typography.bodySmall)
-            }
-            Box {
-                TextButton(onClick = { menu = true }) { Text("الحسابات (${accounts.size}/${MailApi.MAX_ACCOUNTS})") }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    accounts.forEach { a ->
-                        DropdownMenuItem(text = { Text((if (a.uid == uid) "✔ " else "") + a.email) },
-                            onClick = { menu = false; if (a.uid != uid) { MailApi.setActive(c, a.uid); onLocked() } })
+    Column(Modifier.fillMaxSize()) {
+        RaslHeader(
+            subtitle = accounts.firstOrNull { it.uid == uid }?.email ?: "",
+            trailing = {
+                Box {
+                    TextButton(onClick = { menu = true }) {
+                        Text("الحسابات (${accounts.size}/${MailApi.MAX_ACCOUNTS})", fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text("+ إضافة إيميل") }, onClick = { menu = false; onAdd() })
-                    DropdownMenuItem(text = { Text("سياسة الخصوصية") }, onClick = { menu = false; c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) })
-                    DropdownMenuItem(text = { Text("خروج من الحساب الحالي") }, onClick = { menu = false; MailApi.signOut(c, uid); onChanged() })
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        accounts.forEach { a ->
+                            DropdownMenuItem(text = { Text((if (a.uid == uid) "✔ " else "") + a.email) },
+                                onClick = { menu = false; if (a.uid != uid) { MailApi.setActive(c, a.uid); onLocked() } })
+                        }
+                        if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text("+ إضافة إيميل") }, onClick = { menu = false; onAdd() })
+                        DropdownMenuItem(text = { Text("سياسة الخصوصية") }, onClick = { menu = false; c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) })
+                        DropdownMenuItem(text = { Text("خروج من الحساب الحالي") }, onClick = { menu = false; MailApi.signOut(c, uid); onChanged() })
+                    }
                 }
             }
-        }
-        error?.let { Text("$it\nبنحاول تاني تلقائيًا...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (loaded && items.isEmpty() && error == null) Text("مفيش رسايل لسه", Modifier.padding(top = 24.dp))
-        LazyColumn(Modifier.weight(1f)) {
-            items(items.sortedByDescending { it.id in pinned }, key = { it.id }) { m ->
-                Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text((if (m.id in pinned) "📌 " else "") + m.code, fontSize = 32.sp)
-                        Text(m.purpose.ifBlank { "كود تحقق" } + (if (m.from.isNotBlank()) " · ${m.from}" else ""), style = MaterialTheme.typography.bodyMedium)
-                        if (m.at > 0) Text(fmt.format(Date(m.at)), style = MaterialTheme.typography.bodySmall)
-                        Row {
-                            TextButton(onClick = {
-                                (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("code", m.code))
-                                Toast.makeText(c, "اتنسخ", Toast.LENGTH_SHORT).show()
-                            }) { Text("نسخ") }
-                            TextButton(onClick = { togglePin(m.id) }) { Text(if (m.id in pinned) "إلغاء التثبيت" else "تثبيت") }
-                            TextButton(onClick = {
-                                scope.launch {
-                                    try { MailApi.delete(c, m.id, uid); items = items.filterNot { it.id == m.id } } catch (_: Exception) { }
-                                }
-                            }) { Text("حذف") }
+        )
+        Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
+            DeviceRequests(uid)
+            error?.let { Text("${it}\nبنحاول تاني تلقائيًا...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (loaded && items.isEmpty() && error == null) Text("مفيش رسايل لسه", Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LazyColumn(Modifier.weight(1f)) {
+                items(items.sortedByDescending { it.id in pinned }, key = { it.id }) { m ->
+                    MailRow(
+                        code = m.code,
+                        purpose = m.purpose.ifBlank { "كود تحقق" },
+                        from = m.from,
+                        time = if (m.at > 0) fmt.format(Date(m.at)) else "",
+                        pinned = m.id in pinned,
+                        onCopy = {
+                            (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("code", m.code))
+                            Toast.makeText(c, "اتنسخ", Toast.LENGTH_SHORT).show()
+                        },
+                        onPin = { togglePin(m.id) },
+                        onDelete = {
+                            scope.launch {
+                                try { MailApi.delete(c, m.id, uid); items = items.filterNot { it.id == m.id } } catch (_: Exception) { }
+                            }
                         }
-                    }
+                    )
                 }
             }
         }

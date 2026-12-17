@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RASL MAIL</string>
+    <string name="channel_listener">Code delivery</string>
+    <string name="channel_devices">New device requests</string>
+    <string name="channel_codes">Verification codes</string>
+    <string name="notif_service_title">%1$s is running</string>
+    <string name="notif_service_text">Waiting for verification codes</string>
+    <string name="notif_new_code">New code: %1$s</string>
+    <string name="notif_masked_code">New code arrived (open the app with your PIN)</string>
+    <string name="notif_code_fallback">Verification code from Chatapp</string>
+    <string name="notif_new_device_title">A new device wants to sign in</string>
+    <string name="notif_copy_action">Copy code</string>
+    <string name="notif_copy_open_action">Open with PIN and copy</string>
+    <string name="action_accept">Accept</string>
+    <string name="action_reject">Reject</string>
+    <string name="share_recovery_subject">%1$s recovery words</string>
+    <string name="share_recovery_text">%1$s recovery words for %2$s</string>
+    <string name="update_download_title">Updating %1$s %2$s</string>
+</resources>

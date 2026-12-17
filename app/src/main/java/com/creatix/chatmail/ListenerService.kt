@@ -15,11 +15,11 @@ class ListenerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel("listener", "استقبال الأكواد", NotificationManager.IMPORTANCE_MIN))
+        nm.createNotificationChannel(NotificationChannel("listener", getString(R.string.channel_listener), NotificationManager.IMPORTANCE_MIN))
         val n = NotificationCompat.Builder(this, "listener")
-            .setSmallIcon(android.R.drawable.ic_dialog_email)
-            .setContentTitle("Creatix Mail شغال")
-            .setContentText("بيستنى أكواد التحقق")
+            .setSmallIcon(R.drawable.ic_stat_rasl_mail)
+            .setContentTitle(getString(R.string.notif_service_title, getString(R.string.app_name)))
+            .setContentText(getString(R.string.notif_service_text))
             .setOngoing(true).setPriority(NotificationCompat.PRIORITY_MIN).build()
         try { startForeground(77, n) } catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
         if (job?.isActive != true) job = scope.launch {
@@ -41,7 +41,7 @@ class ListenerService : Service() {
         val seen = MailApi.prefs(c).getStringSet("notified_reqs", emptySet()) ?: emptySet()
         val reqs = DeviceTrust.readDoc(c, uid).reqs
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel("devices", "طلبات الأجهزة", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel("devices", getString(R.string.channel_devices), NotificationManager.IMPORTANCE_HIGH))
         var upd = seen.toMutableSet()
         for (r in reqs) {
             val key = uid + ":" + r.id + ":" + r.at
@@ -49,12 +49,12 @@ class ListenerService : Service() {
             fun act(a: String, rc: Int): androidx.core.app.NotificationCompat.Action {
                 val pi = PendingIntent.getBroadcast(c, rc + r.id.hashCode(), Intent(c, DeviceActionReceiver::class.java)
                     .putExtra("uid", uid).putExtra("id", r.id).putExtra("act", a), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                return androidx.core.app.NotificationCompat.Action.Builder(0, if (a == "ok") "قبول" else "رفض", pi).setAuthenticationRequired(true).build()
+                return androidx.core.app.NotificationCompat.Action.Builder(0, if (a == "ok") getString(R.string.action_accept) else getString(R.string.action_reject), pi).setAuthenticationRequired(true).build()
             }
             val open = PendingIntent.getActivity(c, 3, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             nm.notify(("dev" + r.id).hashCode(), NotificationCompat.Builder(c, "devices")
-                .setSmallIcon(android.R.drawable.ic_dialog_email)
-                .setContentTitle("جهاز جديد عايز يدخل حسابك")
+                .setSmallIcon(R.drawable.ic_stat_rasl_mail)
+                .setContentTitle(getString(R.string.notif_new_device_title))
                 .setContentText(r.name + " · رقم التأكيد " + DeviceTrust.checkCode(r.pub))
                 .addAction(act("ok", 10)).addAction(act("no", 20))
                 .setContentIntent(open).setAutoCancel(true).build())
