@@ -266,6 +266,23 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
     var menu by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
     val accounts = MailApi.accounts(c)
+    // تحميل الكلمات كملف txt: المستخدم بيختار مكان الملف بنفسه من منتقي الملفات
+    val saveWordsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        val words = phrase
+        if (uri != null && words != null) {
+            try {
+                c.contentResolver.openOutputStream(uri)?.use { out ->
+                    val header = c.getString(R.string.recovery_file_header)
+                    out.write((header + "\n\n" + words + "\n").toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(c, "اتحفظ الملف", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(c, "مقدرناش نحفظ الملف", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     LaunchedEffect(uid, attempt) {
         error = null; gate = null; showSecret = false; secret = ""
         val g = try { DeviceTrust.gate(c, uid) } catch (e: Exception) { error = friendlyError(e, "جرب تاني"); null }
@@ -322,6 +339,10 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
                     c.startActivity(android.content.Intent.createChooser(i, "حفظ ككلمات / ملف").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }) { Text("حفظ / مشاركة") }
             }
+            OutlinedButton(
+                onClick = { saveWordsLauncher.launch("rasl-recovery.txt") },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("تحميل ملف txt") }
             var saved by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(saved, { saved = it }); Text("حفظت الكلمات") }
             Button(enabled = saved, onClick = { phrase = null; ListenerService.start(c); onUnlocked() }, modifier = Modifier.fillMaxWidth()) { Text("كمّل") }
