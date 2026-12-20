@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { LOCK, INBOX, WELCOME, LOGIN, SIGNUP, SETPIN }
+private enum class Screen { LOCK, INBOX, WELCOME, LOGIN, SIGNUP, SETPIN, RECOVERY }
 
 @Composable
 private fun MailRoot() {
@@ -82,11 +82,13 @@ private fun MailRoot() {
         Screen.LOCK -> key(version) { LockScreen(onUnlocked = { screen = Screen.INBOX }, onNeedPin = { screen = Screen.SETPIN },
             onChanged = { version++; if (!MailApi.signedIn(c)) screen = Screen.WELCOME }) }
         Screen.INBOX -> key(version) { InboxScreen(onAdd = { screen = Screen.WELCOME }, onLocked = { screen = Screen.LOCK },
-            onChanged = { version++; if (!MailApi.signedIn(c)) screen = Screen.WELCOME }) }
+            onChanged = { version++; if (!MailApi.signedIn(c)) screen = Screen.WELCOME },
+            onRecovery = { screen = Screen.RECOVERY }) }
         Screen.WELCOME -> WelcomeScreen(canGoBack, { screen = Screen.LOGIN }, { screen = Screen.SIGNUP }, { screen = Screen.LOCK })
         Screen.LOGIN -> LoginScreen(onDone = ::done, onBack = { screen = Screen.WELCOME })
         Screen.SIGNUP -> SignupScreen(onDone = ::done, onBack = { screen = Screen.WELCOME })
         Screen.SETPIN -> SetPinScreen(onDone = { screen = Screen.INBOX }, onBack = { screen = Screen.WELCOME })
+        Screen.RECOVERY -> RecoveryWordsScreen(uid = MailApi.activeUid(c), onBack = { screen = Screen.INBOX })
     }
 }
 
@@ -436,7 +438,7 @@ private fun SetPinScreen(onDone: () -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -> Unit) {
+private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -> Unit, onRecovery: () -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var uid by remember { mutableStateOf(MailApi.activeUid(c)) }
@@ -480,6 +482,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
                         }
                         if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text("+ إضافة إيميل") }, onClick = { menu = false; onAdd() })
                         DropdownMenuItem(text = { Text("سياسة الخصوصية") }, onClick = { menu = false; c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) })
+                        DropdownMenuItem(text = { Text("كلمات الاسترجاع") }, onClick = { menu = false; onRecovery() })
                         DropdownMenuItem(text = { Text("خروج من الحساب الحالي") }, onClick = { menu = false; MailApi.signOut(c, uid); onChanged() })
                     }
                 }
