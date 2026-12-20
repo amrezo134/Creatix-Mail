@@ -90,6 +90,20 @@ private fun MailRoot() {
         Screen.SETPIN -> SetPinScreen(onDone = { screen = Screen.INBOX }, onBack = { screen = Screen.WELCOME })
         Screen.RECOVERY -> RecoveryWordsScreen(uid = MailApi.activeUid(c), onBack = { screen = Screen.INBOX })
     }
+
+    // شاشة إجبارية: حساب قديم لسه ما أكّدش إنه حفظ كلمات الاسترجاع
+    if (screen == Screen.INBOX) {
+        val uidNow = MailApi.activeUid(c)
+        var confirmed by remember(uidNow) { mutableStateOf(MailApi.wordsConfirmed(c, uidNow)) }
+        if (!confirmed) {
+            RecoveryWordsScreen(
+                uid = uidNow,
+                forced = true,
+                onBack = { },
+                onConfirmed = { MailApi.setWordsConfirmed(c, uidNow, true); confirmed = true }
+            )
+        }
+    }
 }
 
 @Composable

@@ -32,6 +32,12 @@ object MailApi {
     private fun project(c: Context) = c.getString(c.resources.getIdentifier("firebase_project_id", "string", c.packageName))
     internal fun prefs(c: Context) = c.applicationContext.getSharedPreferences("mail", Context.MODE_PRIVATE)
 
+    /** أكّد إنه حفظ كلمات الاسترجاع؟ العلامة على الجهاز، والشاشة الإجبارية بتظهر لحد ما تتسجل. */
+    fun wordsConfirmed(c: Context, uid: String) = prefs(c).getBoolean("words_confirmed_$uid", false)
+    fun setWordsConfirmed(c: Context, uid: String, v: Boolean) {
+        prefs(c).edit().putBoolean("words_confirmed_$uid", v).apply()
+    }
+
     const val MAX_ACCOUNTS = 6
     /** النطاق اللي بیتاخده أي حساب جديد. */
     const val DOMAIN = "rasl.com"
