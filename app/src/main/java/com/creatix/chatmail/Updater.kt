@@ -40,6 +40,11 @@ object Updater {
     }
     fun installedName(c: Context): String = try { c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "0" } catch (_: Exception) { "0" }
 
+    private fun prefs(c: Context) = c.getSharedPreferences("updater", Context.MODE_PRIVATE)
+    /** النسخة اللي إحنا سلّمناها لمُثبّت النظام خلاص — مش بنعرضها تاني */
+    private fun handedOff(c: Context, version: String) = prefs(c).getString("handed_off", "") == version
+    private fun markHandedOff(c: Context, version: String) { prefs(c).edit().putString("handed_off", version).apply() }
+
     suspend fun check(c: Context): MailUpdate? = withContext(Dispatchers.IO) {
         try {
             // المانيفست العام (ريبو creatix-mail-downloads) — الريبو اللي فيه الكود بقى خاص
@@ -51,6 +56,8 @@ object Updater {
                 val j = JSONObject(r.body?.string().orEmpty())
                 val ver = j.optString("versionName").removePrefix("v")
                 if (ver.isBlank() || !newer(ver, installedName(c))) return@withContext null
+                // عرضنا النسخة دي وفتحنا المُثبّت خلاص: مش بنزعّج المستخدم بيها كل مرة
+                if (handedOff(c, ver)) return@withContext null
                 val url = j.optString("apkUrl")
                 if (url.isBlank()) return@withContext null
                 MailUpdate(ver, url, j.optLong("size"), j.optString("sha256"), j.optString("notes"))
@@ -87,18 +94,49 @@ object Updater {
         false
     }
 
-    suspend fun finish(c: Context, u: MailUpdate): String? = withContext(Dispatchers.IO) {
-        val f = fileFor(c, u)
-        if (!f.exists() || f.length() == 0L) return@withContext "الملف مش موجود بعد التحميل"
+    /**
+     * الملف اللي DownloadManager نزّله فعلاً. مش بنفترض المسار: بنسأل مدير التحميل
+     * عن مكان الملف، وبعدين نرجع للمسار المتوقع لو مفيش إجابة.
+     */
+    private fun downloadedFile(c: Context, id: Long, u: MailUpdate): File? {
+        try {
+            val dm = c.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            dm.query(DownloadManager.Query().setFilterById(id))?.use { cur ->
+                if (cur.moveToFirst()) {
+                    val uri = cur.getString(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
+                    if (!uri.isNullOrBlank()) {
+                        val path = runCatching { Uri.parse(uri).path }.getOrNull()
+                        val f = if (path.isNullOrBlank()) null else File(path)
+                        if (f != null && f.exists() && f.length() > 0L) return f
+                    }
+                }
+            }
+        } catch (_: Exception) { }
+        val expected = fileFor(c, u)
+        return if (expected.exists() && expected.length() > 0L) expected else null
+    }
+
+    suspend fun finish(c: Context, u: MailUpdate, downloadId: Long): String? = withContext(Dispatchers.IO) {
+        val f = downloadedFile(c, downloadId, u) ?: return@withContext "الملف مش موجود بعد التحميل، جرب تنزّله تاني"
+        // الحجم الأول: أرخص وأسرع فحص، وبيمسك التحميل الناقص
+        if (u.size > 0 && f.length() != u.size) {
+            val got = f.length()
+            f.delete()
+            return@withContext "التحميل ناقص (نزل $got بايت من ${u.size})، جرب تاني"
+        }
         if (u.sha256.isNotBlank()) {
             val md = MessageDigest.getInstance("SHA-256")
             f.inputStream().use { i -> val b = ByteArray(65536); while (true) { val n = i.read(b); if (n <= 0) break; md.update(b, 0, n) } }
-            if (!md.digest().joinToString("") { "%02x".format(it) }.equals(u.sha256, true)) { f.delete(); return@withContext "الملف مش سليم، اتمسح. جرب تاني" }
+            if (!md.digest().joinToString("") { "%02x".format(it) }.equals(u.sha256, true)) {
+                f.delete()
+                return@withContext "الملف نزل بايظ (البصمة مش مطابقة)، اتمسح. جرب تاني"
+            }
         }
         try {
             val uri = FileProvider.getUriForFile(c, c.packageName + ".fileprovider", f)
             c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+            markHandedOff(c, u.versionName)
             null
         } catch (_: Exception) { "مش قادر أفتح شاشة التثبيت" }
     }
@@ -119,8 +157,8 @@ fun UpdatePrompt() {
             val id = Updater.startDownload(c, u)
             if (id == null) { err = "مش قادر أبدأ التحميل"; stage = "error"; return@launch }
             if (!Updater.await(c, id)) { err = "التحميل فشل"; stage = "error"; return@launch }
-            val e = Updater.finish(c, u)
-            if (e != null) { err = e; stage = "error" } else stage = "idle"
+            val e = Updater.finish(c, u, id)
+            if (e != null) { err = e; stage = "error" } else { info = null; stage = "idle" }
         }
     }
     DisposableEffect(stage) {
