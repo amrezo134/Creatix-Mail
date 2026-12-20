@@ -15,6 +15,7 @@
     <string name="action_accept">Accept</string>
     <string name="action_reject">Reject</string>
     <string name="share_recovery_subject">%1$s recovery words</string>
+    <string name="recovery_file_header">كلمات الاسترجاع بتاعتك في رَسْل بريد (12 كلمة). دي الطريقة الوحيدة ترجع بيها لو ضاعت كل أجهزتك. خليها في مكان آمن ومتشاركهاش مع حد.</string>
     <string name="share_recovery_text">%1$s recovery words for %2$s</string>
     <string name="update_download_title">Updating %1$s %2$s</string>
 </resources>

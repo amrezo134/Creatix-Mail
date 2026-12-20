@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { LOCK, INBOX, WELCOME, LOGIN, SIGNUP, SETPIN }
+private enum class Screen { LOCK, INBOX, WELCOME, LOGIN, SIGNUP, SETPIN, RECOVERY }
 
 @Composable
 private fun MailRoot() {
@@ -82,11 +82,27 @@ private fun MailRoot() {
         Screen.LOCK -> key(version) { LockScreen(onUnlocked = { screen = Screen.INBOX }, onNeedPin = { screen = Screen.SETPIN },
             onChanged = { version++; if (!MailApi.signedIn(c)) screen = Screen.WELCOME }) }
         Screen.INBOX -> key(version) { InboxScreen(onAdd = { screen = Screen.WELCOME }, onLocked = { screen = Screen.LOCK },
-            onChanged = { version++; if (!MailApi.signedIn(c)) screen = Screen.WELCOME }) }
+            onChanged = { version++; if (!MailApi.signedIn(c)) screen = Screen.WELCOME },
+            onRecovery = { screen = Screen.RECOVERY }) }
         Screen.WELCOME -> WelcomeScreen(canGoBack, { screen = Screen.LOGIN }, { screen = Screen.SIGNUP }, { screen = Screen.LOCK })
         Screen.LOGIN -> LoginScreen(onDone = ::done, onBack = { screen = Screen.WELCOME })
         Screen.SIGNUP -> SignupScreen(onDone = ::done, onBack = { screen = Screen.WELCOME })
         Screen.SETPIN -> SetPinScreen(onDone = { screen = Screen.INBOX }, onBack = { screen = Screen.WELCOME })
+        Screen.RECOVERY -> RecoveryWordsScreen(uid = MailApi.activeUid(c), onBack = { screen = Screen.INBOX })
+    }
+
+    // شاشة إجبارية: حساب قديم لسه ما أكّدش إنه حفظ كلمات الاسترجاع
+    if (screen == Screen.INBOX) {
+        val uidNow = MailApi.activeUid(c)
+        var confirmed by remember(uidNow) { mutableStateOf(MailApi.wordsConfirmed(c, uidNow)) }
+        if (!confirmed) {
+            RecoveryWordsScreen(
+                uid = uidNow,
+                forced = true,
+                onBack = { },
+                onConfirmed = { MailApi.setWordsConfirmed(c, uidNow, true); confirmed = true }
+            )
+        }
     }
 }
 
@@ -266,6 +282,23 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
     var menu by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
     val accounts = MailApi.accounts(c)
+    // تحميل الكلمات كملف txt: المستخدم بيختار مكان الملف بنفسه من منتقي الملفات
+    val saveWordsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        val words = phrase
+        if (uri != null && words != null) {
+            try {
+                c.contentResolver.openOutputStream(uri)?.use { out ->
+                    val header = c.getString(R.string.recovery_file_header)
+                    out.write((header + "\n\n" + words + "\n").toByteArray(Charsets.UTF_8))
+                }
+                Toast.makeText(c, "اتحفظ الملف", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(c, "مقدرناش نحفظ الملف", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     LaunchedEffect(uid, attempt) {
         error = null; gate = null; showSecret = false; secret = ""
         val g = try { DeviceTrust.gate(c, uid) } catch (e: Exception) { error = friendlyError(e, "جرب تاني"); null }
@@ -322,6 +355,10 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
                     c.startActivity(android.content.Intent.createChooser(i, "حفظ ككلمات / ملف").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }) { Text("حفظ / مشاركة") }
             }
+            OutlinedButton(
+                onClick = { saveWordsLauncher.launch("rasl-recovery.txt") },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("تحميل ملف txt") }
             var saved by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(saved, { saved = it }); Text("حفظت الكلمات") }
             Button(enabled = saved, onClick = { phrase = null; ListenerService.start(c); onUnlocked() }, modifier = Modifier.fillMaxWidth()) { Text("كمّل") }
@@ -415,7 +452,7 @@ private fun SetPinScreen(onDone: () -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -> Unit) {
+private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -> Unit, onRecovery: () -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var uid by remember { mutableStateOf(MailApi.activeUid(c)) }
@@ -459,6 +496,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
                         }
                         if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text("+ إضافة إيميل") }, onClick = { menu = false; onAdd() })
                         DropdownMenuItem(text = { Text("سياسة الخصوصية") }, onClick = { menu = false; c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) })
+                        DropdownMenuItem(text = { Text("كلمات الاسترجاع") }, onClick = { menu = false; onRecovery() })
                         DropdownMenuItem(text = { Text("خروج من الحساب الحالي") }, onClick = { menu = false; MailApi.signOut(c, uid); onChanged() })
                     }
                 }
