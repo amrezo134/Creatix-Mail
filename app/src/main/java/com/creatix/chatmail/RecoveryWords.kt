@@ -9,12 +9,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -45,6 +48,11 @@ fun RecoveryWordsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var phrase by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
+    // تغيير الكلمات محتاج باسورد الحساب: بنتأكد منه قبل ما نولّد كلمات جديدة
+    var askPw by remember { mutableStateOf(false) }
+    var pw by remember { mutableStateOf("") }
+    var pwErr by remember { mutableStateOf<String?>(null) }
+    var pwBusy by remember { mutableStateOf(false) }
 
     val saveWordsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
@@ -98,21 +106,60 @@ fun RecoveryWordsScreen(
                     Spacer(Modifier.height(16.dp))
                     Button(
                         enabled = !busy,
-                        onClick = {
-                            busy = true; error = null
-                            scope.launch {
-                                try {
-                                    val fresh = DeviceTrust.newPhrase(c)
-                                    DeviceTrust.setRecovery(c, uid, fresh)
-                                    phrase = fresh
-                                } catch (e: Exception) {
-                                    error = friendlyError(e, "مقدرناش نعمل كلمات جديدة، والكلمات القديمة زي ما هي")
-                                }
-                                busy = false
-                            }
-                        },
+                        onClick = { pw = ""; pwErr = null; askPw = true },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (busy) "ثواني..." else "اعمل كلمات جديدة") }
+                    if (askPw) AlertDialog(
+                        onDismissRequest = { if (!pwBusy) askPw = false },
+                        title = { Text("باسورد الحساب") },
+                        text = {
+                            Column {
+                                Text(
+                                    "تغيير كلمات الاسترجاع محتاج باسورد حساب بريد رَسْل. الكلمات مش هتتغير غير لما الباسورد يتأكد.",
+                                    fontSize = 13.sp
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                OutlinedTextField(
+                                    value = pw, onValueChange = { pw = it; pwErr = null },
+                                    label = { Text("الباسورد") }, singleLine = true,
+                                    enabled = !pwBusy, isError = pwErr != null,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                                )
+                                pwErr?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                enabled = !pwBusy && pw.isNotBlank(),
+                                onClick = {
+                                    pwBusy = true; pwErr = null
+                                    scope.launch {
+                                        try {
+                                            if (!MailApi.verifyPassword(c, uid, pw)) {
+                                                pwErr = "الباسورد غلط — الكلمات زي ما هي"
+                                            } else {
+                                                askPw = false
+                                                busy = true
+                                                try {
+                                                    val fresh = DeviceTrust.newPhrase(c)
+                                                    DeviceTrust.setRecovery(c, uid, fresh)
+                                                    phrase = fresh
+                                                } catch (e: Exception) {
+                                                    error = friendlyError(e, "مقدرناش نعمل كلمات جديدة، والكلمات القديمة زي ما هي")
+                                                }
+                                                busy = false
+                                            }
+                                        } catch (e: Exception) {
+                                            pwErr = friendlyError(e, "مقدرناش نتأكد من الباسورد، جرب تاني")
+                                        }
+                                        pwBusy = false
+                                    }
+                                }
+                            ) { Text(if (pwBusy) "بنتأكد..." else "تأكيد") }
+                        },
+                        dismissButton = { TextButton(enabled = !pwBusy, onClick = { askPw = false }) { Text("إلغاء") } }
+                    )
                     if (!forced) {
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("إلغاء") }
@@ -153,4 +200,115 @@ fun RecoveryWordsScreen(
             }
         }
     }
+}
+
+
+/**
+ * «نسيت الباسوورد؟» من شاشة الدخول: كلمات الاسترجاع، بعدها باسورد جديد.
+ *
+ * الكلمات بتتحقق على السيرفر (mailPrivEnc) والرد custom token، وبنعمل بيه جلسة، وبعدها
+ * الباسورد بيتغير من الجلسة نفسها. لو السيرفر لسه مقفول بنقول للمستخدم إنه مش متاح دلوقتي
+ * بدل ما الشاشة تفشل في صمت.
+ */
+@Composable
+fun ForgotPasswordDialog(initialEmail: String, onDone: () -> Unit, onDismiss: () -> Unit) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var email by remember { mutableStateOf(initialEmail) }
+    var words by remember { mutableStateOf("") }
+    var pw by remember { mutableStateOf("") }
+    var pw2 by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("نسيت الباسوورد") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("اكتب إيميلك وكلمات الاسترجاع (12 كلمة)، وبعدها الباسورد الجديد.", fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(email, { email = it; err = null }, label = { Text("الإيميل") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(words, { words = it; err = null }, label = { Text("12 كلمة") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(pw, { pw = it; err = null }, label = { Text("الباسورد الجديد") }, singleLine = true, enabled = !busy,
+                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(pw2, { pw2 = it; err = null }, label = { Text("أكد الباسورد") }, singleLine = true, enabled = !busy,
+                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                err?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && email.isNotBlank() && words.isNotBlank() && pw.length >= 6,
+                onClick = {
+                    if (pw != pw2) { err = "الباسوردين مش متطابقين"; return@TextButton }
+                    busy = true; err = null
+                    scope.launch {
+                        try {
+                            MailApi.recoverWithWords(c, email, words)
+                            val uid = MailApi.activeUid(c)
+                            MailApi.setPassword(c, uid, pw)
+                            onDone()
+                        } catch (e: Exception) {
+                            err = friendlyError(e, "مقدرناش نكمل الاسترجاع")
+                        }
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "بنتحقق..." else "كمّل") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("إلغاء") } }
+    )
+}
+
+/** تغيير الباسورد وإنت داخل التطبيق: كلمات الاسترجاع الأول، وبعدها الباسورد الجديد. */
+@Composable
+fun ChangePasswordDialog(uid: String, onDismiss: () -> Unit) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var words by remember { mutableStateOf("") }
+    var pw by remember { mutableStateOf("") }
+    var pw2 by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("باسورد جديد") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("الكلمات بتتأكد الأول، وبعدها الباسورد بيتغير من غير ما تخرج من الحساب.", fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(words, { words = it; err = null }, label = { Text("12 كلمة") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(pw, { pw = it; err = null }, label = { Text("الباسورد الجديد") }, singleLine = true, enabled = !busy,
+                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(pw2, { pw2 = it; err = null }, label = { Text("أكد الباسورد") }, singleLine = true, enabled = !busy,
+                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                err?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && words.isNotBlank() && pw.length >= 6,
+                onClick = {
+                    if (pw != pw2) { err = "الباسوردين مش متطابقين"; return@TextButton }
+                    busy = true; err = null
+                    scope.launch {
+                        try {
+                            val ok = DeviceTrust.openWithSecret(c, uid, DeviceTrust.normalize(words)) { }
+                            if (ok == null) err = "الكلمات غلط — الباسورد زي ما هو"
+                            else { MailApi.setPassword(c, uid, pw); onDismiss() }
+                        } catch (e: Exception) {
+                            err = friendlyError(e, "مقدرناش نغير الباسورد")
+                        }
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "بنتحقق..." else "غيّر") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("إلغاء") } }
+    )
 }

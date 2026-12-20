@@ -127,6 +127,7 @@ private fun LoginScreen(onDone: () -> Unit, onBack: () -> Unit) {
     var pass by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var forgot by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
         Text("دخول", fontSize = 26.sp)
         Text("اكتب إيميل وباسورد حسابك (نفس حساب Chatapp).", style = MaterialTheme.typography.bodyMedium)
@@ -145,7 +146,9 @@ private fun LoginScreen(onDone: () -> Unit, onBack: () -> Unit) {
                 finally { busy = false }
             }
         }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "ثواني..." else "دخول") }
+        TextButton(onClick = { forgot = true }) { Text("نسيت الباسوورد؟") }
         TextButton(onClick = onBack) { Text("رجوع") }
+        if (forgot) ForgotPasswordDialog(initialEmail = email, onDone = onDone, onDismiss = { forgot = false })
     }
 }
 
@@ -460,6 +463,8 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
     var error by remember { mutableStateOf<String?>(null) }
     var loaded by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var pwOpen by remember { mutableStateOf(false) }
+    if (pwOpen) ChangePasswordDialog(uid = uid, onDismiss = { pwOpen = false })
     // المثبّت: محفوظ على الجهاز بس (زي تثبيت الشات في Chatapp)
     val pinPrefs = remember { c.getSharedPreferences("mail", Context.MODE_PRIVATE) }
     var pinned by remember { mutableStateOf(pinPrefs.getStringSet("pinned", emptySet()) ?: emptySet()) }
@@ -497,6 +502,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
                         if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text("+ إضافة إيميل") }, onClick = { menu = false; onAdd() })
                         DropdownMenuItem(text = { Text("سياسة الخصوصية") }, onClick = { menu = false; c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) })
                         DropdownMenuItem(text = { Text("كلمات الاسترجاع") }, onClick = { menu = false; onRecovery() })
+                        DropdownMenuItem(text = { Text("تغيير باسورد الحساب") }, onClick = { menu = false; pwOpen = true })
                         DropdownMenuItem(text = { Text("خروج من الحساب الحالي") }, onClick = { menu = false; MailApi.signOut(c, uid); onChanged() })
                     }
                 }

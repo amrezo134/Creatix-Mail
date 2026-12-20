@@ -100,6 +100,83 @@ object MailApi {
         return Exception(ar)
     }
 
+    private fun recoveryUrl() = "https://chatapp-upload-api.amrezo134.workers.dev/auth/recover"
+
+    /**
+     * استرجاع من غير باسورد: السيرفر بيتأكد من كلمات الاسترجاع ضد mailPrivEnc ويرجّع custom token،
+     * وبنعمل بيه جلسة عادية. المفتاح على السيرفر مقفول لحد ما يتفعّل، وساعتها بنقول إنه مش متاح.
+     */
+    suspend fun recoverWithWords(c: Context, email: String, phrase: String): Boolean = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("email", email.trim()).put("words", DeviceTrust.normalize(phrase))
+        val req = Request.Builder().url(recoveryUrl())
+            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+        val custom = http.newCall(req).execute().use { r ->
+            val raw = r.body?.string().orEmpty()
+            if (r.code == 404 || r.code == 501 || r.code == 503) throw Exception("الاسترجاع من غير تسجيل دخول مش متاح دلوقتي")
+            if (!r.isSuccessful) {
+                if (raw.contains("bad_words")) throw Exception("الكلمات غلط")
+                if (raw.contains("too_many")) throw Exception("محاولات كتير، جرب بعد شوية")
+                throw Exception("مقدرناش نسترجع الحساب، جرب تاني")
+            }
+            JSONObject(raw).optString("customToken").ifBlank { throw Exception("رد غير متوقع من السيرفر") }
+        }
+        val body2 = JSONObject().put("token", custom).put("returnSecureToken", true)
+        val req2 = Request.Builder()
+            .url("https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${key(c)}")
+            .post(body2.toString().toRequestBody("application/json".toMediaType())).build()
+        http.newCall(req2).execute().use { r ->
+            val raw = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw err(raw)
+            val j = JSONObject(raw)
+            val uid = j.getString("localId")
+            tokens[uid] = j.getString("idToken") to System.currentTimeMillis()
+            addAccount(c, Account(uid, email.trim(), j.getString("refreshToken")))
+        }
+        true
+    }
+
+    /** تغيير باسورد الحساب من جلسة قائمة (Firebase: accounts:update بالـ idToken). */
+    suspend fun setPassword(c: Context, uid: String, newPassword: String): Unit = withContext(Dispatchers.IO) {
+        val t = token(c, uid)
+        val body = JSONObject().put("idToken", t).put("password", newPassword).put("returnSecureToken", false)
+        val req = Request.Builder()
+            .url("https://identitytoolkit.googleapis.com/v1/accounts:update?key=${key(c)}")
+            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+        http.newCall(req).execute().use { r ->
+            val raw = r.body?.string().orEmpty()
+            if (!r.isSuccessful) {
+                when {
+                    raw.contains("CREDENTIAL_TOO_OLD_LOGIN_AGAIN") -> throw Exception("الجلسة قديمة، سجل خروج ودخول تاني")
+                    raw.contains("WEAK_PASSWORD") -> throw Exception("الباسورد ضعيف، 6 حروف على الأقل")
+                    else -> throw err(raw)
+                }
+            }
+        }
+    }
+
+    /**
+     * بيتأكد من باسورد الحساب من غير ما يلمس الجلسة الحالية.
+     *
+     * بنجرّب signInWithPassword بـ returnSecureToken=false وبناكل النتيجة: مفيش توكن بيتحفظ،
+     * والـ refresh token اللي على الجهاز ما بيتغيّرش، فالمستخدم ما بيتطردش ولا بيتسجل خروجه.
+     * بيرجّع true لو الباسورد صح، وfalse لو غلط. rate limit من جوجل بيطلع كاستثناء عشان يبان للمستخدم.
+     */
+    suspend fun verifyPassword(c: Context, uid: String, password: String): Boolean = withContext(Dispatchers.IO) {
+        val email = accounts(c).firstOrNull { it.uid == uid }?.email ?: activeEmail(c)
+        if (email.isBlank() || password.isBlank()) return@withContext false
+        val body = JSONObject().put("email", email.trim()).put("password", password).put("returnSecureToken", false)
+        val req = Request.Builder()
+            .url("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${key(c)}")
+            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+        http.newCall(req).execute().use { r ->
+            if (r.isSuccessful) true else {
+                val raw = r.body?.string().orEmpty()
+                if (raw.contains("TOO_MANY_ATTEMPTS")) throw Exception("محاولات كتير، جرب بعد شوية")
+                false
+            }
+        }
+    }
+
     suspend fun signIn(c: Context, email: String, password: String) = withContext(Dispatchers.IO) {
         val body = JSONObject().put("email", email.trim()).put("password", password).put("returnSecureToken", true)
         val req = Request.Builder()
