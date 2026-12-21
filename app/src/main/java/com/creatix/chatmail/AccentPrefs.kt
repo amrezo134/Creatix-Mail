@@ -2,6 +2,7 @@ package com.creatix.chatmail
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -67,15 +68,20 @@ object AccentPrefs {
 
     fun startSync(context: Context) {
         if (syncing) return
-        val uid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: return
+        val app = context.applicationContext
+        if (MailApi.activeUid(app).isBlank()) return
         syncing = true
-        runCatching {
-            com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                .collection("users").document(uid)
-                .addSnapshotListener { snap, _ ->
-                    val remote = snap?.getLong("accent")?.toInt() ?: return@addSnapshotListener
-                    applyRemote(context, remote)
+        // Firestore REST ملهاش مستمعين، فبنقرا القيمة المشتركة كل ٢٠ ثانية طول ما التطبيق شغال
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            while (true) {
+                runCatching {
+                    val remote = MailApi.accentOf(app)
+                    if (remote != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        applyRemote(app, remote)
+                    }
                 }
+                kotlinx.coroutines.delay(20_000)
+            }
         }
     }
 
@@ -93,12 +99,13 @@ object AccentPrefs {
     }
 
     private fun pushRemote(context: Context, value: Int) {
-        val uid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: return
-        runCatching {
-            com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                .collection("users").document(uid)
-                .update("accent", value)
-                .addOnSuccessListener { prefs(context).edit().remove(KEY_PENDING).apply() }
+        val app = context.applicationContext
+        if (MailApi.activeUid(app).isBlank()) return
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            val ok = runCatching { MailApi.setAccent(app, value) }.getOrDefault(false)
+            if (ok) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                prefs(app).edit().remove(KEY_PENDING).apply()
+            }
         }
     }
 

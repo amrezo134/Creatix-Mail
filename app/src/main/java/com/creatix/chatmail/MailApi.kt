@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -409,4 +410,36 @@ object MailApi {
             if (lockMin > 0) I18n.s(R.string.too_many_wrong_tries_locked_minutes, lockMin) else I18n.s(R.string.wrong_left_before_5_minute_lock, 5 - fails)
         }
     }
+
+    // ================= اللون المشترك مع تطبيق الشات =================
+
+    /** بيقرا users/{uid}.accent من نفس مشروع فايربيز (REST، مفيش SDK) */
+    suspend fun accentOf(c: Context, uid: String = activeUid(c)): Int? = withContext(Dispatchers.IO) {
+        runCatching {
+            val t = token(c, uid)
+            http.newCall(
+                Request.Builder().url("${base(c)}/users/$uid").header("Authorization", "Bearer $t").get().build()
+            ).execute().use { r ->
+                if (!r.isSuccessful) return@use null
+                val f = JSONObject(r.body?.string().orEmpty()).optJSONObject("fields") ?: return@use null
+                f.optJSONObject("accent")?.optString("integerValue")?.toIntOrNull()
+            }
+        }.getOrNull()
+    }
+
+    /** بيكتب اللون في نفس المستند عشان تطبيق الشات يشوفه */
+    suspend fun setAccent(c: Context, value: Int, uid: String = activeUid(c)): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val t = token(c, uid)
+            val body = JSONObject().put("fields", JSONObject().put("accent", JSONObject().put("integerValue", value.toString())))
+            http.newCall(
+                Request.Builder()
+                    .url("${base(c)}/users/$uid?updateMask.fieldPaths=accent")
+                    .header("Authorization", "Bearer $t")
+                    .patch(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), body.toString()))
+                    .build()
+            ).execute().use { r -> r.isSuccessful }
+        }.getOrDefault(false)
+    }
+
 }
