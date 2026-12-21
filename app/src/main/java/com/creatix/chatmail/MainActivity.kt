@@ -43,6 +43,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent?.getStringExtra("copy_uid")?.let { PendingCopy.uid = it }
+        // شريط الحالة وشريط التنقل بلون التطبيق نفسه: شفافين، والأيقونات فاتحة على الغامق
+        // وداكنة على الفاتح. من غير السطر ده أندرويد بيرسم شريط رمادي فاتح تحت التطبيق الغامق.
+        androidx.activity.enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = androidx.activity.SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT
+            )
+        )
+        // أندرويد ١٠+ بيرسم طبقة تباين رمادية فوق الشريط الشفاف؛ بنلغيها عشان الخلفية تبان
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent {
             RaslMailTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
