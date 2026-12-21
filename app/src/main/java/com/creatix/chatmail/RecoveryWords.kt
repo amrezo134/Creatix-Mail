@@ -21,6 +21,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import com.creatix.chatmail.i18n.I18n
+import com.creatix.chatmail.R
 
 /**
  * كلمات الاسترجاع.
@@ -64,41 +66,41 @@ fun RecoveryWordsScreen(
                     val header = c.getString(R.string.recovery_file_header)
                     out.write((header + "\n\n" + words + "\n").toByteArray(Charsets.UTF_8))
                 }
-                Toast.makeText(c, "اتحفظ الملف", Toast.LENGTH_SHORT).show()
+                Toast.makeText(c, I18n.s(R.string.file_saved), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(c, "مقدرناش نحفظ الملف", Toast.LENGTH_LONG).show()
+                Toast.makeText(c, I18n.s(R.string.couldnt_save_file), Toast.LENGTH_LONG).show()
             }
         }
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            RaslHeader(subtitle = "كلمات الاسترجاع")
+            RaslHeader(subtitle = I18n.s(R.string.recovery_words_2))
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                 if (blocked) {
-                    Text("مش قادرين نعرض الكلمات دلوقتي", fontSize = 18.sp)
+                    Text(I18n.s(R.string.cant_show_words_right_now), fontSize = 18.sp)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (!trusted) "الجهاز ده مش موثوق على الحساب. افتح التطبيق على جهازك الأصلي ووافق على الجهاز ده الأول."
-                        else "مفتاحك مقفول دلوقتي، فمش قادرين نكتب كلمات جديدة بأمان.",
+                        if (!trusted) I18n.s(R.string.device_isnt_trusted_account_open_app)
+                        else I18n.s(R.string.key_locked_right_now_so_we_cant_write_new),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(Modifier.height(16.dp))
-                    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("رجوع") }
+                    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(I18n.s(R.string.back)) }
                     if (forced) {
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onConfirmed, modifier = Modifier.fillMaxWidth()) { Text("كمّل من غير ما أحفظ") }
+                        TextButton(onClick = onConfirmed, modifier = Modifier.fillMaxWidth()) { Text(I18n.s(R.string.continue_without_saving)) }
                     }
                     return@Column
                 }
 
                 val ph = phrase
                 if (ph == null) {
-                    Text(if (forced) "كلمات الاسترجاع" else "كلمات استرجاع جديدة", fontSize = 20.sp)
+                    Text(if (forced) I18n.s(R.string.recovery_words_2) else I18n.s(R.string.new_recovery_words), fontSize = 20.sp)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (forced) "الكلمات بتاعتك بتتعرض مرة واحدة بس ومش بنقدر نعرضها تاني. تقدر تعمل كلمات جديدة دلوقتي وتحفظها في ملف، والكلمات القديمة هتبطل."
-                        else "لما تعمل كلمات جديدة، الكلمات القديمة بتبطل خلاص ومش هتشتغل تاني. الكلمات الجديدة هي الطريقة الوحيدة ترجع بيها لو ضاعت كل أجهزتك.",
+                        if (forced) I18n.s(R.string.words_shown_once_only_we_cant_show_them)
+                        else I18n.s(R.string.when_create_new_words_old_ones_stop),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -108,20 +110,20 @@ fun RecoveryWordsScreen(
                         enabled = !busy,
                         onClick = { pw = ""; pwErr = null; askPw = true },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (busy) "ثواني..." else "اعمل كلمات جديدة") }
+                    ) { Text(if (busy) I18n.s(R.string.one_moment) else I18n.s(R.string.create_new_words)) }
                     if (askPw) AlertDialog(
                         onDismissRequest = { if (!pwBusy) askPw = false },
-                        title = { Text("باسورد الحساب") },
+                        title = { Text(I18n.s(R.string.account_password)) },
                         text = {
                             Column {
                                 Text(
-                                    "تغيير كلمات الاسترجاع محتاج باسورد حساب بريد رَسْل. الكلمات مش هتتغير غير لما الباسورد يتأكد.",
+                                    I18n.s(R.string.changing_recovery_words_needs_rasl_mail),
                                     fontSize = 13.sp
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 OutlinedTextField(
                                     value = pw, onValueChange = { pw = it; pwErr = null },
-                                    label = { Text("الباسورد") }, singleLine = true,
+                                    label = { Text(I18n.s(R.string.password)) }, singleLine = true,
                                     enabled = !pwBusy, isError = pwErr != null,
                                     visualTransformation = PasswordVisualTransformation(),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
@@ -137,7 +139,7 @@ fun RecoveryWordsScreen(
                                     scope.launch {
                                         try {
                                             if (!MailApi.verifyPassword(c, uid, pw)) {
-                                                pwErr = "الباسورد غلط — الكلمات زي ما هي"
+                                                pwErr = I18n.s(R.string.wrong_password_words_unchanged)
                                             } else {
                                                 askPw = false
                                                 busy = true
@@ -146,28 +148,28 @@ fun RecoveryWordsScreen(
                                                     DeviceTrust.setRecovery(c, uid, fresh)
                                                     phrase = fresh
                                                 } catch (e: Exception) {
-                                                    error = friendlyError(e, "مقدرناش نعمل كلمات جديدة، والكلمات القديمة زي ما هي")
+                                                    error = friendlyError(e, I18n.s(R.string.couldnt_create_new_words_old_words))
                                                 }
                                                 busy = false
                                             }
                                         } catch (e: Exception) {
-                                            pwErr = friendlyError(e, "مقدرناش نتأكد من الباسورد، جرب تاني")
+                                            pwErr = friendlyError(e, I18n.s(R.string.couldnt_check_password_try_again))
                                         }
                                         pwBusy = false
                                     }
                                 }
-                            ) { Text(if (pwBusy) "بنتأكد..." else "تأكيد") }
+                            ) { Text(if (pwBusy) I18n.s(R.string.checking) else I18n.s(R.string.confirm)) }
                         },
-                        dismissButton = { TextButton(enabled = !pwBusy, onClick = { askPw = false }) { Text("إلغاء") } }
+                        dismissButton = { TextButton(enabled = !pwBusy, onClick = { askPw = false }) { Text(I18n.s(R.string.cancel)) } }
                     )
                     if (!forced) {
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("إلغاء") }
+                        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(I18n.s(R.string.cancel)) }
                     }
                 } else {
-                    Text("كلمات الاسترجاع بتاعتك", fontSize = 20.sp)
+                    Text(I18n.s(R.string.recovery_words), fontSize = 20.sp)
                     Text(
-                        "اكتبها أو احفظها في مكان آمن. دي الطريقة الوحيدة ترجع بيها لو ضاعت كل أجهزتك، ومش هتتعرض تاني. الكلمات القديمة بقت مش شغالة.",
+                        I18n.s(R.string.write_them_down_save_them_somewhere_safe_2),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Card(Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Text(ph, Modifier.padding(16.dp), fontSize = 18.sp) }
@@ -175,27 +177,27 @@ fun RecoveryWordsScreen(
                         OutlinedButton(onClick = {
                             val cm = c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("recovery", ph))
-                            Toast.makeText(c, "اتنسخت", Toast.LENGTH_SHORT).show()
-                        }) { Text("نسخ") }
+                            Toast.makeText(c, I18n.s(R.string.copied), Toast.LENGTH_SHORT).show()
+                        }) { Text(I18n.s(R.string.copy)) }
                         OutlinedButton(onClick = {
                             val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(android.content.Intent.EXTRA_SUBJECT, c.getString(R.string.share_recovery_subject, c.getString(R.string.app_name)))
                                 .putExtra(android.content.Intent.EXTRA_TEXT, c.getString(R.string.share_recovery_text, c.getString(R.string.app_name), uid) + ":\n" + ph)
-                            c.startActivity(android.content.Intent.createChooser(i, "حفظ ككلمات / ملف").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }) { Text("حفظ / مشاركة") }
+                            c.startActivity(android.content.Intent.createChooser(i, I18n.s(R.string.save_words_file)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }) { Text(I18n.s(R.string.save_share)) }
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { saveWordsLauncher.launch("rasl-recovery.txt") },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("تحميل ملف txt") }
+                    ) { Text(I18n.s(R.string.download_txt_file)) }
                     Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(saved, { saved = it }); Text("حفظت الكلمات") }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(saved, { saved = it }); Text(I18n.s(R.string.i_saved_words)) }
                     Button(
                         enabled = saved,
                         onClick = { MailApi.setWordsConfirmed(c, uid, true); onConfirmed() },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("تم") }
+                    ) { Text(I18n.s(R.string.done)) }
                 }
             }
         }
@@ -222,19 +224,19 @@ fun ForgotPasswordDialog(initialEmail: String, onDone: () -> Unit, onDismiss: ()
     var err by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("نسيت الباسوورد") },
+        title = { Text(I18n.s(R.string.forgot_password_2)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("اكتب إيميلك وكلمات الاسترجاع (12 كلمة)، وبعدها الباسورد الجديد.", fontSize = 13.sp)
+                Text(I18n.s(R.string.type_email_recovery_words_12_words_then), fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(email, { email = it; err = null }, label = { Text("الإيميل") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(email, { email = it; err = null }, label = { Text(I18n.s(R.string.email)) }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(words, { words = it; err = null }, label = { Text("12 كلمة") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(words, { words = it; err = null }, label = { Text(I18n.s(R.string.n_12_words)) }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(pw, { pw = it; err = null }, label = { Text("الباسورد الجديد") }, singleLine = true, enabled = !busy,
+                OutlinedTextField(pw, { pw = it; err = null }, label = { Text(I18n.s(R.string.new_password)) }, singleLine = true, enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(pw2, { pw2 = it; err = null }, label = { Text("أكد الباسورد") }, singleLine = true, enabled = !busy,
+                OutlinedTextField(pw2, { pw2 = it; err = null }, label = { Text(I18n.s(R.string.confirm_password)) }, singleLine = true, enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 err?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
             }
@@ -243,7 +245,7 @@ fun ForgotPasswordDialog(initialEmail: String, onDone: () -> Unit, onDismiss: ()
             TextButton(
                 enabled = !busy && email.isNotBlank() && words.isNotBlank() && pw.length >= 6,
                 onClick = {
-                    if (pw != pw2) { err = "الباسوردين مش متطابقين"; return@TextButton }
+                    if (pw != pw2) { err = I18n.s(R.string.passwords_dont_match); return@TextButton }
                     busy = true; err = null
                     scope.launch {
                         try {
@@ -252,14 +254,14 @@ fun ForgotPasswordDialog(initialEmail: String, onDone: () -> Unit, onDismiss: ()
                             MailApi.setPassword(c, uid, pw)
                             onDone()
                         } catch (e: Exception) {
-                            err = friendlyError(e, "مقدرناش نكمل الاسترجاع")
+                            err = friendlyError(e, I18n.s(R.string.couldnt_finish_recovery))
                         }
                         busy = false
                     }
                 }
-            ) { Text(if (busy) "بنتحقق..." else "كمّل") }
+            ) { Text(if (busy) I18n.s(R.string.checking_2) else I18n.s(R.string.continue_action)) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("إلغاء") } }
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
     )
 }
 
@@ -275,17 +277,17 @@ fun ChangePasswordDialog(uid: String, onDismiss: () -> Unit) {
     var err by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("باسورد جديد") },
+        title = { Text(I18n.s(R.string.new_password_2)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("الكلمات بتتأكد الأول، وبعدها الباسورد بيتغير من غير ما تخرج من الحساب.", fontSize = 13.sp)
+                Text(I18n.s(R.string.words_checked_first_then_password_changes), fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(words, { words = it; err = null }, label = { Text("12 كلمة") }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(words, { words = it; err = null }, label = { Text(I18n.s(R.string.n_12_words)) }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(pw, { pw = it; err = null }, label = { Text("الباسورد الجديد") }, singleLine = true, enabled = !busy,
+                OutlinedTextField(pw, { pw = it; err = null }, label = { Text(I18n.s(R.string.new_password)) }, singleLine = true, enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(pw2, { pw2 = it; err = null }, label = { Text("أكد الباسورد") }, singleLine = true, enabled = !busy,
+                OutlinedTextField(pw2, { pw2 = it; err = null }, label = { Text(I18n.s(R.string.confirm_password)) }, singleLine = true, enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 err?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
             }
@@ -294,21 +296,21 @@ fun ChangePasswordDialog(uid: String, onDismiss: () -> Unit) {
             TextButton(
                 enabled = !busy && words.isNotBlank() && pw.length >= 6,
                 onClick = {
-                    if (pw != pw2) { err = "الباسوردين مش متطابقين"; return@TextButton }
+                    if (pw != pw2) { err = I18n.s(R.string.passwords_dont_match); return@TextButton }
                     busy = true; err = null
                     scope.launch {
                         try {
                             val ok = DeviceTrust.openWithSecret(c, uid, DeviceTrust.normalize(words)) { }
-                            if (ok == null) err = "الكلمات غلط — الباسورد زي ما هو"
+                            if (ok == null) err = I18n.s(R.string.wrong_words_password_unchanged)
                             else { MailApi.setPassword(c, uid, pw); onDismiss() }
                         } catch (e: Exception) {
-                            err = friendlyError(e, "مقدرناش نغير الباسورد")
+                            err = friendlyError(e, I18n.s(R.string.couldnt_change_password))
                         }
                         busy = false
                     }
                 }
-            ) { Text(if (busy) "بنتحقق..." else "غيّر") }
+            ) { Text(if (busy) I18n.s(R.string.checking_2) else I18n.s(R.string.change)) }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("إلغاء") } }
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
     )
 }

@@ -5,6 +5,8 @@ import android.content.*
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.*
+import com.creatix.chatmail.i18n.I18n
+import com.creatix.chatmail.R
 
 /** خدمة شغالة في الخلفية (بإشعار ثابت صغير) بتفحص الوارد كل ٢٠ ثانية، فالكود بيوصل تقريبًا فورًا. */
 class ListenerService : Service() {
@@ -55,7 +57,7 @@ class ListenerService : Service() {
             nm.notify(("dev" + r.id).hashCode(), NotificationCompat.Builder(c, "devices")
                 .setSmallIcon(R.drawable.ic_rasl_mail_notification)
                 .setContentTitle(getString(R.string.notif_new_device_title))
-                .setContentText(r.name + " · رقم التأكيد " + DeviceTrust.checkCode(r.pub))
+                .setContentText(r.name + I18n.s(R.string.confirmation_code) + DeviceTrust.checkCode(r.pub))
                 .addAction(act("ok", 10)).addAction(act("no", 20))
                 .setContentIntent(open).setAutoCancel(true).build())
             upd.add(key)
@@ -86,10 +88,10 @@ class DeviceActionReceiver : BroadcastReceiver() {
             val msg = try {
                 DeviceTrust.loadLocal(c, uid)
                 if (act == "ok") {
-                    val r = DeviceTrust.readDoc(c, uid).reqs.firstOrNull { it.id == id } ?: throw Exception("الطلب مش موجود")
-                    DeviceTrust.approve(c, uid, r); "اتقبل الجهاز الجديد"
-                } else { DeviceTrust.reject(c, uid, id); "اتحذف الطلب" }
-            } catch (e: Exception) { friendlyError(e, "فشل") }
+                    val r = DeviceTrust.readDoc(c, uid).reqs.firstOrNull { it.id == id } ?: throw Exception(I18n.s(R.string.request_doesnt_exist))
+                    DeviceTrust.approve(c, uid, r); I18n.s(R.string.new_device_was_accepted)
+                } else { DeviceTrust.reject(c, uid, id); I18n.s(R.string.request_was_deleted) }
+            } catch (e: Exception) { friendlyError(e, I18n.s(R.string.failed)) }
             (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(("dev" + id).hashCode())
             android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_LONG).show() }
             pending.finish()

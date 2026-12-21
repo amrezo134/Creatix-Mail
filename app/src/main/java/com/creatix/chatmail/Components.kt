@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.creatix.chatmail.i18n.I18n
+import com.creatix.chatmail.R
 
 /** علامة رَسْل لوحدها (بدون كلام)، من نفس مسارات الأيقونة. */
 @Composable
@@ -123,14 +125,14 @@ fun MailRow(
             if (time.isNotBlank()) Text(time, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (pinned) Box(Modifier.padding(end = 8.dp).size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-        TextButton(onClick = onCopy) { Text("نسخ", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
+        TextButton(onClick = onCopy) { Text(I18n.s(R.string.copy), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
         Box {
             TextButton(onClick = { menu = true }) {
                 Text("⋯", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(if (pinned) "إلغاء التثبيت" else "تثبيت") }, onClick = { menu = false; onPin() })
-                DropdownMenuItem(text = { Text("حذف") }, onClick = { menu = false; onDelete() })
+                DropdownMenuItem(text = { Text(if (pinned) I18n.s(R.string.unpin) else I18n.s(R.string.pin)) }, onClick = { menu = false; onPin() })
+                DropdownMenuItem(text = { Text(I18n.s(R.string.delete)) }, onClick = { menu = false; onDelete() })
             }
         }
     }
@@ -154,14 +156,14 @@ fun WelcomeContent(
         BrandLockup()
         Spacer(Modifier.height(24.dp))
         Text(
-            "إيميل مجاني لحسابات Chatapp. هنا بتستلم أكواد التحقق.",
+            I18n.s(R.string.free_email_chatapp_accounts_verification),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(20.dp))
         Button(onClick = onSignup, enabled = accountCount < maxAccounts, modifier = Modifier.fillMaxWidth()) {
-            Text("إنشاء إيميل جديد", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            Text(I18n.s(R.string.create_new_email), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
@@ -171,13 +173,13 @@ fun WelcomeContent(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground)
         ) {
-            Text("عندي إيميل، دخول", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            Text(I18n.s(R.string.i_have_email_sign_in), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }
         if (accountCount >= maxAccounts) Text(
-            "وصلت للحد الأقصى (" + maxAccounts + " إيميلات على الجهاز)",
+            I18n.s(R.string.reached_limit) + maxAccounts + I18n.s(R.string.emails_phone),
             color = MaterialTheme.colorScheme.error
         )
-        if (canGoBack) TextButton(onClick = onBack) { Text("رجوع للوارد") }
+        if (canGoBack) TextButton(onClick = onBack) { Text(I18n.s(R.string.back_inbox)) }
     }
 }
 

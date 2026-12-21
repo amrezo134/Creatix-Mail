@@ -26,6 +26,8 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import com.creatix.chatmail.i18n.I18n
+import com.creatix.chatmail.R
 
 data class MailUpdate(val versionName: String, val apkUrl: String, val size: Long, val sha256: String, val notes: String)
 
@@ -117,19 +119,19 @@ object Updater {
     }
 
     suspend fun finish(c: Context, u: MailUpdate, downloadId: Long): String? = withContext(Dispatchers.IO) {
-        val f = downloadedFile(c, downloadId, u) ?: return@withContext "الملف مش موجود بعد التحميل، جرب تنزّله تاني"
+        val f = downloadedFile(c, downloadId, u) ?: return@withContext I18n.s(R.string.file_isnt_there_after_downloading_try)
         // الحجم الأول: أرخص وأسرع فحص، وبيمسك التحميل الناقص
         if (u.size > 0 && f.length() != u.size) {
             val got = f.length()
             f.delete()
-            return@withContext "التحميل ناقص (نزل $got بايت من ${u.size})، جرب تاني"
+            return@withContext I18n.s(R.string.download_incomplete_bytes_try_again, got, u.size)
         }
         if (u.sha256.isNotBlank()) {
             val md = MessageDigest.getInstance("SHA-256")
             f.inputStream().use { i -> val b = ByteArray(65536); while (true) { val n = i.read(b); if (n <= 0) break; md.update(b, 0, n) } }
             if (!md.digest().joinToString("") { "%02x".format(it) }.equals(u.sha256, true)) {
                 f.delete()
-                return@withContext "الملف نزل بايظ (البصمة مش مطابقة)، اتمسح. جرب تاني"
+                return@withContext I18n.s(R.string.file_came_down_broken_checksum_mismatch)
             }
         }
         try {
@@ -138,7 +140,7 @@ object Updater {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
             markHandedOff(c, u.versionName)
             null
-        } catch (_: Exception) { "مش قادر أفتح شاشة التثبيت" }
+        } catch (_: Exception) { I18n.s(R.string.cant_open_install_screen) }
     }
 }
 
@@ -155,8 +157,8 @@ fun UpdatePrompt() {
         scope.launch {
             stage = "downloading"
             val id = Updater.startDownload(c, u)
-            if (id == null) { err = "مش قادر أبدأ التحميل"; stage = "error"; return@launch }
-            if (!Updater.await(c, id)) { err = "التحميل فشل"; stage = "error"; return@launch }
+            if (id == null) { err = I18n.s(R.string.cant_start_download); stage = "error"; return@launch }
+            if (!Updater.await(c, id)) { err = I18n.s(R.string.download_failed); stage = "error"; return@launch }
             val e = Updater.finish(c, u, id)
             if (e != null) { err = e; stage = "error" } else { info = null; stage = "idle" }
         }
@@ -167,19 +169,19 @@ fun UpdatePrompt() {
     }
     val u = info ?: return
     when (stage) {
-        "idle" -> AlertDialog(onDismissRequest = { info = null }, title = { Text("تحديث متاح: ${u.versionName}") },
-            text = { Text(u.notes.trim().take(500) + (if (u.size > 0) "\n\nالحجم: %.1f ميجا".format(u.size / 1048576.0) else "")) },
-            confirmButton = { TextButton(onClick = { if (Updater.canInstall(c)) begin(u) else { stage = "perm"; Updater.openInstallSettings(c) } }) { Text("تحديث الآن") } },
-            dismissButton = { TextButton(onClick = { info = null }) { Text("لاحقًا") } })
-        "perm" -> AlertDialog(onDismissRequest = { stage = "idle" }, title = { Text("محتاجين إذن مرة واحدة") },
-            text = { Text("شغّل \"السماح من المصدر ده\" وارجع، والتحميل هيكمل لوحده.") },
-            confirmButton = { TextButton(onClick = { Updater.openInstallSettings(c) }) { Text("افتح الإعدادات") } },
-            dismissButton = { TextButton(onClick = { stage = "idle" }) { Text("مش دلوقتي") } })
-        "downloading" -> AlertDialog(onDismissRequest = { }, title = { Text("بيحمّل التحديث") },
-            text = { Text("لما يخلص هتفتح شاشة التثبيت لوحدها.") },
-            confirmButton = { TextButton(onClick = { stage = "idle"; info = null }) { Text("تمام") } })
-        else -> AlertDialog(onDismissRequest = { stage = "idle" }, title = { Text("التحديث مكملش") }, text = { Text(err) },
-            confirmButton = { TextButton(onClick = { begin(u) }) { Text("حاول تاني") } },
-            dismissButton = { TextButton(onClick = { stage = "idle"; info = null }) { Text("قفل") } })
+        "idle" -> AlertDialog(onDismissRequest = { info = null }, title = { Text(I18n.s(R.string.update_available, u.versionName)) },
+            text = { Text(u.notes.trim().take(500) + (if (u.size > 0) I18n.s(R.string.n_nsize_1f_mb).format(u.size / 1048576.0) else "")) },
+            confirmButton = { TextButton(onClick = { if (Updater.canInstall(c)) begin(u) else { stage = "perm"; Updater.openInstallSettings(c) } }) { Text(I18n.s(R.string.update_now)) } },
+            dismissButton = { TextButton(onClick = { info = null }) { Text(I18n.s(R.string.later)) } })
+        "perm" -> AlertDialog(onDismissRequest = { stage = "idle" }, title = { Text(I18n.s(R.string.one_permission_needed)) },
+            text = { Text(I18n.s(R.string.turn_allow_source_come_back_download)) },
+            confirmButton = { TextButton(onClick = { Updater.openInstallSettings(c) }) { Text(I18n.s(R.string.open_settings)) } },
+            dismissButton = { TextButton(onClick = { stage = "idle" }) { Text(I18n.s(R.string.not_now)) } })
+        "downloading" -> AlertDialog(onDismissRequest = { }, title = { Text(I18n.s(R.string.downloading_update)) },
+            text = { Text(I18n.s(R.string.when_its_done_install_screen_opens_itself)) },
+            confirmButton = { TextButton(onClick = { stage = "idle"; info = null }) { Text(I18n.s(R.string.ok)) } })
+        else -> AlertDialog(onDismissRequest = { stage = "idle" }, title = { Text(I18n.s(R.string.update_didnt_finish)) }, text = { Text(err) },
+            confirmButton = { TextButton(onClick = { begin(u) }) { Text(I18n.s(R.string.try_again_2)) } },
+            dismissButton = { TextButton(onClick = { stage = "idle"; info = null }) { Text(I18n.s(R.string.close)) } })
     }
 }

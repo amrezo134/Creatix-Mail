@@ -45,5 +45,12 @@ private val LightColors = lightColorScheme(
 /** نفس الشكل في الوضعين، بس الألوان بتتبع ثيم الجهاز (فاتح/غامق). */
 @Composable
 fun RaslMailTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
+    // شبكة أمان لو الثيم اشتغل قبل Application (اختبارات الصور)
+    com.creatix.chatmail.i18n.I18n.init(androidx.compose.ui.platform.LocalContext.current)
+    // اتجاه الشاشة بيتبع لغة التطبيق: عربي من اليمين، إنجليزي من الشمال
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides com.creatix.chatmail.i18n.appLayoutDirection()
+    ) {
+        MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
+    }
 }
