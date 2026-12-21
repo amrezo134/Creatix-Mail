@@ -167,7 +167,7 @@
     <string name="done">تم</string>
     <string name="forgot_password_2">نسيت الباسوورد</string>
     <string name="type_email_recovery_words_12_words_then">اكتب إيميلك وكلمات الاسترجاع (12 كلمة)، وبعدها الباسورد الجديد.</string>
-    <string name="12_words">12 كلمة</string>
+    <string name="n_12_words">12 كلمة</string>
     <string name="new_password">الباسورد الجديد</string>
     <string name="couldnt_finish_recovery">مقدرناش نكمل الاسترجاع</string>
     <string name="checking_2">بنتحقق...</string>

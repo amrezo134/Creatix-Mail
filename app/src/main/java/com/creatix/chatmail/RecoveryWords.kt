@@ -231,7 +231,7 @@ fun ForgotPasswordDialog(initialEmail: String, onDone: () -> Unit, onDismiss: ()
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(email, { email = it; err = null }, label = { Text(I18n.s(R.string.email)) }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(words, { words = it; err = null }, label = { Text(I18n.s(R.string.12_words)) }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(words, { words = it; err = null }, label = { Text(I18n.s(R.string.n_12_words)) }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(pw, { pw = it; err = null }, label = { Text(I18n.s(R.string.new_password)) }, singleLine = true, enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
@@ -282,7 +282,7 @@ fun ChangePasswordDialog(uid: String, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(I18n.s(R.string.words_checked_first_then_password_changes), fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(words, { words = it; err = null }, label = { Text(I18n.s(R.string.12_words)) }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(words, { words = it; err = null }, label = { Text(I18n.s(R.string.n_12_words)) }, singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(pw, { pw = it; err = null }, label = { Text(I18n.s(R.string.new_password)) }, singleLine = true, enabled = !busy,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())

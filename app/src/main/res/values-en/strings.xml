@@ -167,7 +167,7 @@
     <string name="done">Done</string>
     <string name="forgot_password_2">Forgot the password</string>
     <string name="type_email_recovery_words_12_words_then">Type your email and recovery words (12 words), then the new password.</string>
-    <string name="12_words">12 words</string>
+    <string name="n_12_words">12 words</string>
     <string name="new_password">New password</string>
     <string name="couldnt_finish_recovery">Couldn\'t finish the recovery</string>
     <string name="checking_2">Checking...</string>
