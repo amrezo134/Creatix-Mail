@@ -7,14 +7,18 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-/** أخضر رَسْل: نفس اللون اللي في أيقونة التطبيق (#1FA463). */
+/** أخضر رَسْل الافتراضي (#1FA463). اللون الفعلي بيجي من AccentPrefs. */
 val RaslGreen = Color(0xFF1FA463)
 
-private val DarkColors = darkColorScheme(
-    primary = RaslGreen,
+/** الثيم بلون الأكسنت المختار: نفس خمس ألوان تطبيق الشات */
+@Composable
+private fun darkColors(): androidx.compose.material3.ColorScheme {
+    val accent = AccentPrefs.color
+    return darkColorScheme(
+    primary = accent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF123524),
-    onPrimaryContainer = Color(0xFFA8E7C4),
+    primaryContainer = AccentPrefs.dark,
+    onPrimaryContainer = AccentPrefs.soft,
     background = Color(0xFF0F0F17),
     onBackground = Color(0xFFF2F2F7),
     surface = Color(0xFF0F0F17),
@@ -24,13 +28,17 @@ private val DarkColors = darkColorScheme(
     outline = Color(0xFF3A3A48),
     outlineVariant = Color(0xFF232330),
     error = Color(0xFFFF7A7A),
-)
+    )
+}
 
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF17864F),
+@Composable
+private fun lightColors(): androidx.compose.material3.ColorScheme {
+    val accent = AccentPrefs.color
+    return lightColorScheme(
+    primary = accent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCF3E7),
-    onPrimaryContainer = Color(0xFF0B3D26),
+    primaryContainer = AccentPrefs.soft,
+    onPrimaryContainer = AccentPrefs.dark,
     background = Color(0xFFFFFFFF),
     onBackground = Color(0xFF12121A),
     surface = Color(0xFFFFFFFF),
@@ -40,7 +48,8 @@ private val LightColors = lightColorScheme(
     outline = Color(0xFFDDDFE4),
     outlineVariant = Color(0xFFE8EAEE),
     error = Color(0xFFB3261E),
-)
+    )
+}
 
 /** نفس الشكل في الوضعين، بس الألوان بتتبع ثيم الجهاز (فاتح/غامق). */
 @Composable
@@ -51,6 +60,6 @@ fun RaslMailTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable ()
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalLayoutDirection provides com.creatix.chatmail.i18n.appLayoutDirection()
     ) {
-        MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
+        MaterialTheme(colorScheme = if (dark) darkColors() else lightColors(), content = content)
     }
 }

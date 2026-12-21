@@ -14,6 +14,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -519,8 +526,10 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
     var loaded by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var pwOpen by remember { mutableStateOf(false) }
+    var accentOpen by remember { mutableStateOf(false) }
     var langOpen by remember { mutableStateOf(false) }
     if (pwOpen) ChangePasswordDialog(uid = uid, onDismiss = { pwOpen = false })
+    if (accentOpen) AccentPickerDialog(onDismiss = { accentOpen = false })
     if (langOpen) LanguageDialog(onDismiss = { langOpen = false })
     // المثبّت: محفوظ على الجهاز بس (زي تثبيت الشات في Chatapp)
     val pinPrefs = remember { c.getSharedPreferences("mail", Context.MODE_PRIVATE) }
@@ -559,6 +568,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
                         if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text(I18n.s(R.string.add_email)) }, onClick = { menu = false; onAdd() })
                         DropdownMenuItem(text = { Text(I18n.s(R.string.privacy_policy)) }, onClick = { menu = false; c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) })
                         DropdownMenuItem(text = { Text(I18n.s(R.string.recovery_words_2)) }, onClick = { menu = false; onRecovery() })
+                        DropdownMenuItem(text = { Text(I18n.s(R.string.app_color)) }, onClick = { menu = false; accentOpen = true })
                         DropdownMenuItem(text = { Text(I18n.s(R.string.change_account_password)) }, onClick = { menu = false; pwOpen = true })
                         DropdownMenuItem(
                             text = { Text(I18n.s(R.string.app_language) + ": " + I18n.s(if (I18n.current() == I18n.EN) R.string.language_english else R.string.language_arabic)) },
@@ -596,4 +606,42 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
             }
         }
     }
+}
+
+/** اختيار لون التطبيق: نفس الخمس ألوان اللي في تطبيق الشات، وبيتطبق على طول. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AccentPickerDialog(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(I18n.s(R.string.app_color)) },
+        text = {
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AccentPrefs.choices.forEach { ch ->
+                    val picked = AccentPrefs.index == ch.id
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(ch.color)
+                                .border(
+                                    width = if (picked) 2.dp else 1.dp,
+                                    color = if (picked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                    shape = androidx.compose.foundation.shape.CircleShape
+                                )
+                                .clickable { AccentPrefs.set(ctx, ch.id) }
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(I18n.s(ch.nameRes), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.done)) } }
+    )
 }

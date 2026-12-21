@@ -197,4 +197,10 @@
     <string name="close">Close</string>
     <string name="app_language">App language</string>
     <string name="language_note">The change applies to the whole app right away. Everyone sees the app in their own language.</string>
+    <string name="accent_emerald">Emerald</string>
+    <string name="accent_royal_blue">Royal Blue</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_burnt_orange">Burnt Orange</string>
+    <string name="accent_rose">Rose</string>
+    <string name="app_color">App colour</string>
 </resources>

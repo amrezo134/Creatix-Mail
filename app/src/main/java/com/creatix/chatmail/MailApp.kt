@@ -7,5 +7,6 @@ class MailApp : Application() {
     override fun onCreate() {
         super.onCreate()
         com.creatix.chatmail.i18n.I18n.init(applicationContext)
+        AccentPrefs.load(this)
     }
 }
