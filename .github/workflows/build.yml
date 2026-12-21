@@ -11,6 +11,9 @@ on:
       - '.github/workflows/build.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -52,3 +55,15 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease
 
+      # الأبك بيتنشر على release جوه نفس الريبو، مش على أرتيفاكت (مخزن الأرتيفاكت محدود)
+      - name: Publish APK to the build release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          ls -l "$APK"
+          VN=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
+          cp "$APK" "/tmp/CreatixMail-v${VN}.apk"
+          gh release view build-latest >/dev/null 2>&1 || gh release create build-latest --target "${GITHUB_REF_NAME}" --title "mail build" --notes "بناء البريد من الفرع الحالي"
+          gh release upload build-latest "/tmp/CreatixMail-v${VN}.apk" --clobber
