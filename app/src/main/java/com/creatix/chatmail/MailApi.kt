@@ -10,6 +10,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import com.creatix.chatmail.i18n.I18n
+import com.creatix.chatmail.R
 
 /** رسالة كود في صندوق الوارد. */
 data class MailItem(val id: String, val code: String, val purpose: String, val from: String, val at: Long, val used: Boolean)
@@ -75,7 +77,7 @@ object MailApi {
 
     private fun addAccount(c: Context, a: Account) {
         val list = accounts(c)
-        if (list.none { it.uid == a.uid } && list.size >= MAX_ACCOUNTS) throw Exception("وصلت للحد الأقصى: $MAX_ACCOUNTS إيميلات على الجهاز")
+        if (list.none { it.uid == a.uid } && list.size >= MAX_ACCOUNTS) throw Exception(I18n.s(R.string.reached_limit_emails_phone, MAX_ACCOUNTS))
         saveAccounts(c, list.filterNot { it.uid == a.uid } + a)
         setActive(c, a.uid)
     }
@@ -90,12 +92,12 @@ object MailApi {
     private fun err(raw: String): Exception {
         val m = try { JSONObject(raw).getJSONObject("error").getString("message") } catch (_: Exception) { "" }
         val ar = when {
-            m.contains("INVALID_LOGIN_CREDENTIALS") || m.contains("INVALID_PASSWORD") || m.contains("EMAIL_NOT_FOUND") -> "الإيميل أو الباسورد غلط"
-            m.contains("EMAIL_EXISTS") -> "الاسم ده متاخد، اختار اسم تاني"
-            m.contains("WEAK_PASSWORD") -> "الباسورد ضعيف، 6 حروف على الأقل"
-            m.contains("TOO_MANY_ATTEMPTS") -> "محاولات كتير، جرب بعد شوية"
-            m.contains("USER_DISABLED") -> "الحساب موقوف"
-            else -> "حصل خطأ، جرب تاني"
+            m.contains("INVALID_LOGIN_CREDENTIALS") || m.contains("INVALID_PASSWORD") || m.contains("EMAIL_NOT_FOUND") -> I18n.s(R.string.wrong_email_password)
+            m.contains("EMAIL_EXISTS") -> I18n.s(R.string.name_taken_pick_another)
+            m.contains("WEAK_PASSWORD") -> I18n.s(R.string.weak_password_least_6_characters)
+            m.contains("TOO_MANY_ATTEMPTS") -> I18n.s(R.string.too_many_tries_try_again_in_bit)
+            m.contains("USER_DISABLED") -> I18n.s(R.string.account_disabled)
+            else -> I18n.s(R.string.something_went_wrong_try_again_2)
         }
         return Exception(ar)
     }
@@ -112,13 +114,13 @@ object MailApi {
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         val custom = http.newCall(req).execute().use { r ->
             val raw = r.body?.string().orEmpty()
-            if (r.code == 404 || r.code == 501 || r.code == 503) throw Exception("الاسترجاع من غير تسجيل دخول مش متاح دلوقتي")
+            if (r.code == 404 || r.code == 501 || r.code == 503) throw Exception(I18n.s(R.string.recovery_without_signing_in_isnt_available))
             if (!r.isSuccessful) {
-                if (raw.contains("bad_words")) throw Exception("الكلمات غلط")
-                if (raw.contains("too_many")) throw Exception("محاولات كتير، جرب بعد شوية")
-                throw Exception("مقدرناش نسترجع الحساب، جرب تاني")
+                if (raw.contains("bad_words")) throw Exception(I18n.s(R.string.wrong_words))
+                if (raw.contains("too_many")) throw Exception(I18n.s(R.string.too_many_tries_try_again_in_bit))
+                throw Exception(I18n.s(R.string.couldnt_recover_account_try_again))
             }
-            JSONObject(raw).optString("customToken").ifBlank { throw Exception("رد غير متوقع من السيرفر") }
+            JSONObject(raw).optString("customToken").ifBlank { throw Exception(I18n.s(R.string.unexpected_reply_server)) }
         }
         val body2 = JSONObject().put("token", custom).put("returnSecureToken", true)
         val req2 = Request.Builder()
@@ -146,8 +148,8 @@ object MailApi {
             val raw = r.body?.string().orEmpty()
             if (!r.isSuccessful) {
                 when {
-                    raw.contains("CREDENTIAL_TOO_OLD_LOGIN_AGAIN") -> throw Exception("الجلسة قديمة، سجل خروج ودخول تاني")
-                    raw.contains("WEAK_PASSWORD") -> throw Exception("الباسورد ضعيف، 6 حروف على الأقل")
+                    raw.contains("CREDENTIAL_TOO_OLD_LOGIN_AGAIN") -> throw Exception(I18n.s(R.string.session_old_sign_out_sign_in_again))
+                    raw.contains("WEAK_PASSWORD") -> throw Exception(I18n.s(R.string.weak_password_least_6_characters))
                     else -> throw err(raw)
                 }
             }
@@ -171,7 +173,7 @@ object MailApi {
         http.newCall(req).execute().use { r ->
             if (r.isSuccessful) true else {
                 val raw = r.body?.string().orEmpty()
-                if (raw.contains("TOO_MANY_ATTEMPTS")) throw Exception("محاولات كتير، جرب بعد شوية")
+                if (raw.contains("TOO_MANY_ATTEMPTS")) throw Exception(I18n.s(R.string.too_many_tries_try_again_in_bit))
                 false
             }
         }
@@ -194,7 +196,7 @@ object MailApi {
     /** إنشاء إيميل جديد جوه التطبيق: حساب Firebase بإيميل name@rasl.com + مستند مستخدم عشان يشتغل في Chatapp.
      *  الحسابات القديمة على chat.com زي ما هي: Firebase Auth مش بيفرّق بين النطاقين، ومفيش أي تحقق بيرفضهم. */
     suspend fun signUp(c: Context, first: String, last: String, birth: String, gender: String, name: String, password: String) = withContext(Dispatchers.IO) {
-        if (accounts(c).size >= MAX_ACCOUNTS) throw Exception("وصلت للحد الأقصى: $MAX_ACCOUNTS إيميلات على الجهاز")
+        if (accounts(c).size >= MAX_ACCOUNTS) throw Exception(I18n.s(R.string.reached_limit_emails_phone, MAX_ACCOUNTS))
         val email = "${name.trim().lowercase()}@$DOMAIN"
         val body = JSONObject().put("email", email).put("password", password).put("returnSecureToken", true)
         val req = Request.Builder()
@@ -219,19 +221,19 @@ object MailApi {
             .header("Authorization", "Bearer $idt")
             .patch(JSONObject().put("fields", fields).toString().toRequestBody("application/json".toMediaType())).build()
         http.newCall(pr).execute().use { r ->
-            if (!r.isSuccessful) throw Exception("الإيميل اتعمل بس الملف الشخصي ما اتحفظش (${r.code}). سجل دخول من Chatapp وكمّل بياناتك.")
+            if (!r.isSuccessful) throw Exception(I18n.s(R.string.email_was_created_but_profile_wasnt_saved, r.code))
         }
     }
 
     internal suspend fun token(c: Context, uid: String): String = withContext(Dispatchers.IO) {
         val cached = tokens[uid]
         if (cached != null && System.currentTimeMillis() - cached.second < 50 * 60 * 1000L) return@withContext cached.first
-        val acc = accounts(c).firstOrNull { it.uid == uid } ?: throw Exception("سجل دخول الأول")
+        val acc = accounts(c).firstOrNull { it.uid == uid } ?: throw Exception(I18n.s(R.string.sign_in_first))
         val req = Request.Builder().url("https://securetoken.googleapis.com/v1/token?key=${key(c)}")
             .post(FormBody.Builder().add("grant_type", "refresh_token").add("refresh_token", acc.refresh).build()).build()
         http.newCall(req).execute().use { r ->
             val raw = r.body?.string().orEmpty()
-            if (!r.isSuccessful) throw Exception("الجلسة خلصت، سجل دخول تاني")
+            if (!r.isSuccessful) throw Exception(I18n.s(R.string.session_ended_sign_in_again))
             val j = JSONObject(raw)
             val t = j.getString("id_token")
             tokens[uid] = t to System.currentTimeMillis()
@@ -252,8 +254,8 @@ object MailApi {
             .header("Authorization", "Bearer $t").get().build()
         http.newCall(req).execute().use { r ->
             val raw = r.body?.string().orEmpty()
-            if (r.code == 403) throw Exception("مفيش صلاحية لصندوق الوارد (القواعد لسه مش منشورة)")
-            if (!r.isSuccessful) throw Exception("تعذر تحميل الوارد (${r.code})")
+            if (r.code == 403) throw Exception(I18n.s(R.string.no_access_inbox_rules_arent_published_yet))
+            if (!r.isSuccessful) throw Exception(I18n.s(R.string.couldnt_load_inbox, r.code))
             val arr = JSONObject(raw).optJSONArray("documents")
             val out = ArrayList<MailItem>()
             if (arr != null) for (i in 0 until arr.length()) {
@@ -324,7 +326,7 @@ object MailApi {
 
     /** إنشاء PIN: مفتاح RSA جديد للميل + تخزين الخاص مغلّف بالـ PIN والعام علني على مستند المستخدم. */
     suspend fun setupPin(c: Context, uid: String, pin: String) = withContext(Dispatchers.IO) {
-        if (!pin.matches(Regex("^\\d{4,6}$"))) throw Exception("الـ PIN من 4 لـ 6 أرقام")
+        if (!pin.matches(Regex("^\\d{4,6}$"))) throw Exception(I18n.s(R.string.pin_4_6_digits))
         val kpg = java.security.KeyPairGenerator.getInstance("RSA")
         kpg.initialize(2048)
         val kp = kpg.generateKeyPair()
@@ -343,7 +345,7 @@ object MailApi {
             .url("${base(c)}/users/$uid?updateMask.fieldPaths=mailPub&updateMask.fieldPaths=mailPrivEnc&updateMask.fieldPaths=pinFails&updateMask.fieldPaths=pinLockUntil")
             .header("Authorization", "Bearer $t")
             .patch(JSONObject().put("fields", fields).toString().toRequestBody("application/json".toMediaType())).build()
-        http.newCall(req).execute().use { r -> if (!r.isSuccessful) throw Exception("تعذر حفظ الـ PIN (${r.code})") }
+        http.newCall(req).execute().use { r -> if (!r.isSuccessful) throw Exception(I18n.s(R.string.couldnt_save_pin, r.code)) }
         prefs(c).edit().putString("privenc_$uid", blob).putInt("pinfails_$uid", 0).putLong("pinlock_$uid", 0).apply()
         privKeys[uid] = kp.private
     }
@@ -387,9 +389,9 @@ object MailApi {
                 }
             }
         } catch (_: Exception) { }
-        if (blob.isBlank()) return@withContext "الحساب ده لسه معملش PIN"
+        if (blob.isBlank()) return@withContext I18n.s(R.string.account_has_no_pin_yet)
         val now = System.currentTimeMillis()
-        if (lockUntil > now) return@withContext "قفل مؤقت بسبب محاولات غلط. جرب بعد ${(lockUntil - now + 59_999) / 60_000} دقيقة"
+        if (lockUntil > now) return@withContext I18n.s(R.string.locked_moment_after_wrong_tries_try_again, (lockUntil - now + 59_999) / 60_000)
         try {
             val raw = b64d(blob)
             val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
@@ -404,7 +406,7 @@ object MailApi {
             val lockMin = when { fails < 5 -> 0; fails < 10 -> 5; fails < 15 -> 30; else -> 120 }
             val until = if (lockMin > 0) now + lockMin * 60_000L else 0L
             savePinState(c, uid, fails, until)
-            if (lockMin > 0) "محاولات كتير غلط، اتقفل $lockMin دقيقة" else "غلط (باقي ${5 - fails} قبل قفل 5 دقايق)"
+            if (lockMin > 0) I18n.s(R.string.too_many_wrong_tries_locked_minutes, lockMin) else I18n.s(R.string.wrong_left_before_5_minute_lock, 5 - fails)
         }
     }
 }

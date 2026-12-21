@@ -22,6 +22,8 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.OAEPParameterSpec
 import javax.crypto.spec.PSource
 import javax.crypto.spec.SecretKeySpec
+import com.creatix.chatmail.i18n.I18n
+import com.creatix.chatmail.R
 
 /**
  * الأجهزة الموثوقة: كل جهاز له مفتاح خاص جوه Android Keystore (مش بيخرج منه). مفتاح الميل الخاص محفوظ على الجهاز مغلّف بيه،
@@ -112,7 +114,7 @@ object DeviceTrust {
         val q = paths.joinToString("&") { "updateMask.fieldPaths=" + java.net.URLEncoder.encode(it, "UTF-8") }
         val req = Request.Builder().url("${MailApi.base(c)}/users/$uid?$q").header("Authorization", "Bearer $t")
             .patch(JSONObject().put("fields", fields).toString().toRequestBody("application/json".toMediaType())).build()
-        MailApi.http.newCall(req).execute().use { r -> if (!r.isSuccessful) throw Exception("تعذر الحفظ (${r.code})") }
+        MailApi.http.newCall(req).execute().use { r -> if (!r.isSuccessful) throw Exception(I18n.s(R.string.couldnt_save, r.code)) }
     }
 
     private fun devs(f: JSONObject, name: String): List<Dev> {
@@ -128,7 +130,7 @@ object DeviceTrust {
         val t = MailApi.token(c, uid)
         val req = Request.Builder().url("${MailApi.base(c)}/users/$uid").header("Authorization", "Bearer $t").get().build()
         MailApi.http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw Exception("تعذر قراءة الحساب (${r.code})")
+            if (!r.isSuccessful) throw Exception(I18n.s(R.string.couldnt_read_account, r.code))
             val f = JSONObject(r.body?.string().orEmpty()).optJSONObject("fields") ?: JSONObject()
             val g = f.optJSONObject("mailGrant")?.optJSONObject("mapValue")?.optJSONObject("fields")
             val grants = HashMap<String, String>()
@@ -165,7 +167,7 @@ object DeviceTrust {
     }
 
     suspend fun approve(c: Context, uid: String, req: Dev) {
-        val pk = MailApi.privateKeyBytes(uid) ?: throw Exception("افتح التطبيق الأول")
+        val pk = MailApi.privateKeyBytes(uid) ?: throw Exception(I18n.s(R.string.open_app_first))
         val grant = wrapFor(req.pub, pk)
         patch(c, uid, listOf("mailDevs.${req.id}", "mailGrant.${req.id}", "mailReq.${req.id}"),
             JSONObject().put("mailDevs", mapOf1(req.id, devValue(req))).put("mailGrant", mapOf1(req.id, sv(grant))))
@@ -183,7 +185,7 @@ object DeviceTrust {
 
     /** يغلّف مفتاح الميل (المفتوح) بالكلمات ويحفظه في mailPrivEnc (بيستبدل أي PIN قديم). */
     suspend fun setRecovery(c: Context, uid: String, phrase: String) {
-        val pkcs8 = MailApi.privateKeyBytes(uid) ?: throw Exception("المفتاح مش مفتوح")
+        val pkcs8 = MailApi.privateKeyBytes(uid) ?: throw Exception(I18n.s(R.string.key_isnt_unlocked))
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
         val g = Cipher.getInstance("AES/GCM/NoPadding")
@@ -219,7 +221,7 @@ object DeviceTrust {
         val d = readDoc(c, uid)
         if (d.mailPub.isBlank()) return Gate.NewPhrase(bootstrapNew(c, uid))
         if (d.devs.isEmpty()) return if (d.hasRecovery) Gate.NeedSecret(true)
-            else Gate.Stuck("الحساب ده ليه مفتاح بس مفيش جهاز موثوق ولا كلمات استرجاع. محتاج مسح mailPub من لوحة Firebase.")
+            else Gate.Stuck(I18n.s(R.string.account_has_key_but_no_trusted_device_no))
         return Gate.Wait(postRequest(c, uid))
     }
 
@@ -229,8 +231,8 @@ object DeviceTrust {
         val isPin = secret.trim().matches(Regex("^\\d{4,6}$"))
         val e = MailApi.unlock(c, uid, if (isPin) secret.trim() else normalize(secret))
         if (e != null) return e
-        val pk = MailApi.privateKeyBytes(uid) ?: return "تعذر الفتح"
-        try { registerSelf(c, uid, pk) } catch (ex: Exception) { return friendlyError(ex, "فشل") }
+        val pk = MailApi.privateKeyBytes(uid) ?: return I18n.s(R.string.couldnt_open)
+        try { registerSelf(c, uid, pk) } catch (ex: Exception) { return friendlyError(ex, I18n.s(R.string.failed)) }
         if (isPin) { // ترحيل: الـ PIN القديم بيتستبدل بكلمات استرجاع
             val ph = newPhrase(c)
             try { setRecovery(c, uid, ph); newPhraseOut(ph) } catch (_: Exception) { }

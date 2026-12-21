@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +34,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import com.creatix.chatmail.i18n.I18n
+import com.creatix.chatmail.R
 
 class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
@@ -72,7 +75,7 @@ private fun MailRoot() {
         if (screen == Screen.INBOX && u != null) {
             PendingCopy.uid = null
             val ok = try { CopyHelper.copyLatest(c, u) } catch (_: Exception) { false }
-            if (ok) Toast.makeText(c, "اتنسخ الكود", Toast.LENGTH_SHORT).show()
+            if (ok) Toast.makeText(c, I18n.s(R.string.code_copied), Toast.LENGTH_SHORT).show()
         }
     }
     UpdatePrompt()
@@ -129,12 +132,12 @@ private fun LoginScreen(onDone: () -> Unit, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var forgot by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("دخول", fontSize = 26.sp)
-        Text("اكتب إيميل وباسورد حسابك (نفس حساب Chatapp).", style = MaterialTheme.typography.bodyMedium)
+        Text(I18n.s(R.string.sign_in), fontSize = 26.sp)
+        Text(I18n.s(R.string.type_account_email_password_same_chatapp), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(email, { email = it }, label = { Text("الإيميل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(email, { email = it }, label = { Text(I18n.s(R.string.email)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(pass, { pass = it }, label = { Text("الباسورد") }, singleLine = true,
+        OutlinedTextField(pass, { pass = it }, label = { Text(I18n.s(R.string.password)) }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(12.dp))
@@ -142,12 +145,12 @@ private fun LoginScreen(onDone: () -> Unit, onBack: () -> Unit) {
             busy = true; error = null
             scope.launch {
                 try { MailApi.signIn(c, email, pass); onDone() }
-                catch (e: Exception) { error = friendlyError(e, "حصل خطأ") }
+                catch (e: Exception) { error = friendlyError(e, I18n.s(R.string.something_went_wrong)) }
                 finally { busy = false }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "ثواني..." else "دخول") }
-        TextButton(onClick = { forgot = true }) { Text("نسيت الباسوورد؟") }
-        TextButton(onClick = onBack) { Text("رجوع") }
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) I18n.s(R.string.one_moment) else I18n.s(R.string.sign_in)) }
+        TextButton(onClick = { forgot = true }) { Text(I18n.s(R.string.forgot_password)) }
+        TextButton(onClick = onBack) { Text(I18n.s(R.string.back)) }
         if (forgot) ForgotPasswordDialog(initialEmail = email, onDone = onDone, onDismiss = { forgot = false })
     }
 }
@@ -174,13 +177,13 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
 
     fun birthError(): String? {
         val d = day.toIntOrNull(); val m = month.toIntOrNull(); val y = year.toIntOrNull()
-        if (d == null || m == null || y == null || m !in 1..12 || d !in 1..31) return "اكتب تاريخ ميلاد صح"
-        val cal = Calendar.getInstance().apply { isLenient = false; clear(); try { set(y, m - 1, d); timeInMillis } catch (_: Exception) { return "التاريخ ده مش موجود" } }
+        if (d == null || m == null || y == null || m !in 1..12 || d !in 1..31) return I18n.s(R.string.type_valid_birth_date)
+        val cal = Calendar.getInstance().apply { isLenient = false; clear(); try { set(y, m - 1, d); timeInMillis } catch (_: Exception) { return I18n.s(R.string.date_doesnt_exist) } }
         val now = Calendar.getInstance()
         var age = now.get(Calendar.YEAR) - y
         if (now.get(Calendar.MONTH) < m - 1 || (now.get(Calendar.MONTH) == m - 1 && now.get(Calendar.DAY_OF_MONTH) < d)) age--
-        if (y < 1900 || cal.after(now)) return "اكتب تاريخ ميلاد صح"
-        if (age < 13) return "لازم عمرك 13 سنة على الأقل"
+        if (y < 1900 || cal.after(now)) return I18n.s(R.string.type_valid_birth_date)
+        if (age < 13) return I18n.s(R.string.need_least_13)
         return null
     }
     val nameOk = Regex("^[a-z0-9._]{3,30}$").matches(name.trim().lowercase()) && !name.trim().startsWith(".") && !name.trim().endsWith(".")
@@ -188,13 +191,13 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
     fun next() {
         error = null
         when (step) {
-            0 -> if (first.isBlank() || last.isBlank()) error = "اكتب الاسم الأول والأخير" else step++
+            0 -> if (first.isBlank() || last.isBlank()) error = I18n.s(R.string.type_first_last_name) else step++
             1 -> birthError()?.let { error = it } ?: run { step++ }
-            2 -> if (gender.isBlank()) error = "اختار النوع" else step++
-            3 -> if (!nameOk) error = "اسم الإيميل: حروف إنجليزي صغيرة وأرقام ونقطة أو _ من 3 لـ 30" else step++
+            2 -> if (gender.isBlank()) error = I18n.s(R.string.pick_gender) else step++
+            3 -> if (!nameOk) error = I18n.s(R.string.email_name_lowercase_english_letters) else step++
             4 -> {
-                if (pass.length < 6) { error = "الباسورد 6 حروف على الأقل"; return }
-                if (pass != pass2) { error = "الباسوردين مش متطابقين"; return }
+                if (pass.length < 6) { error = I18n.s(R.string.password_least_6_characters); return }
+                if (pass != pass2) { error = I18n.s(R.string.passwords_dont_match); return }
                 step++
             }
             else -> {
@@ -202,10 +205,10 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
                 scope.launch {
                     try {
                         MailApi.signUp(c, first, last, "%04d-%02d-%02d".format(year.toInt(), month.toInt(), day.toInt()), gender, name, pass)
-                        Toast.makeText(c, "اتعمل الإيميل: ${name.trim().lowercase()}@${MailApi.DOMAIN}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(c, I18n.s(R.string.email_created, name.trim().lowercase(), MailApi.DOMAIN), Toast.LENGTH_LONG).show()
                         onDone()
                     } catch (e: Exception) {
-                        error = friendlyError(e, "حصل خطأ")
+                        error = friendlyError(e, I18n.s(R.string.something_went_wrong))
                         if (error!!.contains("متاخد")) step = 3
                     } finally { busy = false }
                 }
@@ -214,58 +217,58 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
-        Text("إنشاء إيميل جديد", fontSize = 26.sp)
-        Text("خطوة ${step + 1} من 6", style = MaterialTheme.typography.bodySmall)
+        Text(I18n.s(R.string.create_new_email), fontSize = 26.sp)
+        Text(I18n.s(R.string.step_6, step + 1), style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(16.dp))
         when (step) {
             0 -> {
-                Text("اسمك إيه؟")
-                OutlinedTextField(first, { first = it }, label = { Text("الاسم الأول") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(I18n.s(R.string.whats_name))
+                OutlinedTextField(first, { first = it }, label = { Text(I18n.s(R.string.first_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(last, { last = it }, label = { Text("الاسم الأخير") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(last, { last = it }, label = { Text(I18n.s(R.string.last_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             1 -> {
-                Text("تاريخ ميلادك")
+                Text(I18n.s(R.string.birth_date))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(day, { day = it.filter(Char::isDigit).take(2) }, label = { Text("اليوم") }, singleLine = true,
+                    OutlinedTextField(day, { day = it.filter(Char::isDigit).take(2) }, label = { Text(I18n.s(R.string.day)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-                    OutlinedTextField(month, { month = it.filter(Char::isDigit).take(2) }, label = { Text("الشهر") }, singleLine = true,
+                    OutlinedTextField(month, { month = it.filter(Char::isDigit).take(2) }, label = { Text(I18n.s(R.string.month)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-                    OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text("السنة") }, singleLine = true,
+                    OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text(I18n.s(R.string.year)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1.4f))
                 }
             }
             2 -> {
-                Text("النوع")
+                Text(I18n.s(R.string.gender))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = gender == "male", onClick = { gender = "male" }, label = { Text("ذكر") })
-                    FilterChip(selected = gender == "female", onClick = { gender = "female" }, label = { Text("أنثى") })
+                    FilterChip(selected = gender == "male", onClick = { gender = "male" }, label = { Text(I18n.s(R.string.male)) })
+                    FilterChip(selected = gender == "female", onClick = { gender = "female" }, label = { Text(I18n.s(R.string.female)) })
                 }
             }
             3 -> {
-                Text("اختار اسم الإيميل")
-                OutlinedTextField(name, { name = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '_' } }, label = { Text("اسم الإيميل") },
+                Text(I18n.s(R.string.pick_email_name))
+                OutlinedTextField(name, { name = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '_' } }, label = { Text(I18n.s(R.string.email_name)) },
                     singleLine = true, suffix = { Text("@${MailApi.DOMAIN}") }, modifier = Modifier.fillMaxWidth())
-                Text("هتدخل بيه على Chatapp و" + stringResource(R.string.app_name) + ".", style = MaterialTheme.typography.bodySmall)
+                Text(I18n.s(R.string.youll_use_sign_in_chatapp) + stringResource(R.string.app_name) + ".", style = MaterialTheme.typography.bodySmall)
             }
             4 -> {
-                Text("اعمل باسورد")
-                OutlinedTextField(pass, { pass = it }, label = { Text("الباسورد") }, singleLine = true,
+                Text(I18n.s(R.string.set_password))
+                OutlinedTextField(pass, { pass = it }, label = { Text(I18n.s(R.string.password)) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(pass2, { pass2 = it }, label = { Text("أكد الباسورد") }, singleLine = true,
+                OutlinedTextField(pass2, { pass2 = it }, label = { Text(I18n.s(R.string.confirm_password)) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
             }
             else -> {
-                Text("جاهز")
-                Text("هيتعمل الإيميل وجهازك ده بيبقى أول جهاز موثوق. وبعدها هتاخد 12 كلمة استرجاع تحفظها. مفيش PIN.", style = MaterialTheme.typography.bodySmall)
+                Text(I18n.s(R.string.ready))
+                Text(I18n.s(R.string.email_will_created_phone_becomes_first), style = MaterialTheme.typography.bodySmall)
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { if (step == 0) onBack() else { step--; error = null } }, enabled = !busy) { Text("رجوع") }
-            Button(onClick = { next() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(if (busy) "ثواني..." else if (step == 5) "إنشاء" else "التالي") }
+            OutlinedButton(onClick = { if (step == 0) onBack() else { step--; error = null } }, enabled = !busy) { Text(I18n.s(R.string.back)) }
+            Button(onClick = { next() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(if (busy) I18n.s(R.string.one_moment) else if (step == 5) I18n.s(R.string.create) else I18n.s(R.string.next)) }
         }
     }
 }
@@ -296,15 +299,15 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
                     val header = c.getString(R.string.recovery_file_header)
                     out.write((header + "\n\n" + words + "\n").toByteArray(Charsets.UTF_8))
                 }
-                Toast.makeText(c, "اتحفظ الملف", Toast.LENGTH_SHORT).show()
+                Toast.makeText(c, I18n.s(R.string.file_saved), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(c, "مقدرناش نحفظ الملف", Toast.LENGTH_LONG).show()
+                Toast.makeText(c, I18n.s(R.string.couldnt_save_file), Toast.LENGTH_LONG).show()
             }
         }
     }
     LaunchedEffect(uid, attempt) {
         error = null; gate = null; showSecret = false; secret = ""
-        val g = try { DeviceTrust.gate(c, uid) } catch (e: Exception) { error = friendlyError(e, "جرب تاني"); null }
+        val g = try { DeviceTrust.gate(c, uid) } catch (e: Exception) { error = friendlyError(e, I18n.s(R.string.try_again)); null }
         when (g) {
             is DeviceTrust.Gate.Ready -> { ListenerService.start(c); onUnlocked() }
             is DeviceTrust.Gate.NewPhrase -> { phrase = g.phrase; gate = g }
@@ -320,13 +323,13 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        RaslHeader(subtitle = "القفل")
+        RaslHeader(subtitle = I18n.s(R.string.lock))
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(accounts.firstOrNull { it.uid == uid }?.email ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             if (accounts.size > 1) {
                 Box {
-                    TextButton(onClick = { menu = true }) { Text("تغيير الحساب") }
+                    TextButton(onClick = { menu = true }) { Text(I18n.s(R.string.switch_account)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         accounts.forEach { a ->
                             DropdownMenuItem(text = { Text((if (a.uid == uid) "✔ " else "") + a.email) },
@@ -337,43 +340,43 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
             }
         }
         Spacer(Modifier.height(12.dp))
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = { attempt++ }) { Text("حاول تاني") } }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = { attempt++ }) { Text(I18n.s(R.string.try_again_2)) } }
         val g = gate
-        if (g == null && error == null) Text("ثواني...")
+        if (g == null && error == null) Text(I18n.s(R.string.one_moment))
         val ph = phrase
         if (ph != null) {
-            Text("كلمات الاسترجاع بتاعتك", fontSize = 20.sp)
-            Text("اكتبها أو احفظها في مكان آمن. دي الطريقة الوحيدة ترجع بيها لو ضاعت كل أجهزتك، ومش هتتعرض تاني. أي حد معاه الكلمات يقدر يدخل على أكوادك.", style = MaterialTheme.typography.bodySmall)
+            Text(I18n.s(R.string.recovery_words), fontSize = 20.sp)
+            Text(I18n.s(R.string.write_them_down_save_them_somewhere_safe), style = MaterialTheme.typography.bodySmall)
             Card(Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Text(ph, Modifier.padding(16.dp), fontSize = 18.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     val cm = c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("recovery", ph)); Toast.makeText(c, "اتنسخت", Toast.LENGTH_SHORT).show()
-                }) { Text("نسخ") }
+                    cm.setPrimaryClip(ClipData.newPlainText("recovery", ph)); Toast.makeText(c, I18n.s(R.string.copied), Toast.LENGTH_SHORT).show()
+                }) { Text(I18n.s(R.string.copy)) }
                 OutlinedButton(onClick = {
                     val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(android.content.Intent.EXTRA_SUBJECT, c.getString(R.string.share_recovery_subject, c.getString(R.string.app_name)))
                         .putExtra(android.content.Intent.EXTRA_TEXT, c.getString(R.string.share_recovery_text,
                             c.getString(R.string.app_name), accounts.firstOrNull { it.uid == uid }?.email ?: "") + ":\n" + ph)
-                    c.startActivity(android.content.Intent.createChooser(i, "حفظ ككلمات / ملف").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                }) { Text("حفظ / مشاركة") }
+                    c.startActivity(android.content.Intent.createChooser(i, I18n.s(R.string.save_words_file)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text(I18n.s(R.string.save_share)) }
             }
             OutlinedButton(
                 onClick = { saveWordsLauncher.launch("rasl-recovery.txt") },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("تحميل ملف txt") }
+            ) { Text(I18n.s(R.string.download_txt_file)) }
             var saved by remember { mutableStateOf(false) }
-            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(saved, { saved = it }); Text("حفظت الكلمات") }
-            Button(enabled = saved, onClick = { phrase = null; ListenerService.start(c); onUnlocked() }, modifier = Modifier.fillMaxWidth()) { Text("كمّل") }
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(saved, { saved = it }); Text(I18n.s(R.string.i_saved_words)) }
+            Button(enabled = saved, onClick = { phrase = null; ListenerService.start(c); onUnlocked() }, modifier = Modifier.fillMaxWidth()) { Text(I18n.s(R.string.continue)) }
         } else if (g is DeviceTrust.Gate.Wait && !showSecret) {
-            Text("ده جهاز جديد على الحساب. بعتنا طلب لجهازك الموثوق.", fontSize = 18.sp)
-            Text("رقم التأكيد: ${g.check}", fontSize = 28.sp)
-            Text("افتح Creatix Mail على جهازك الأصلي واضغط قبول (لازم الرقم يكون نفسه). الصفحة دي هتفتح لوحدها.", style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { showSecret = true }) { Text("معنديش الجهاز الأصلي: كلمات الاسترجاع") }
+            Text(I18n.s(R.string.new_device_account_we_sent_request_trusted), fontSize = 18.sp)
+            Text(I18n.s(R.string.confirmation_code_2, g.check), fontSize = 28.sp)
+            Text(I18n.s(R.string.open_creatix_mail_original_device_tap), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { showSecret = true }) { Text(I18n.s(R.string.i_dont_have_original_device_recovery_words)) }
         } else if (g is DeviceTrust.Gate.NeedSecret || showSecret) {
             val mig = (g as? DeviceTrust.Gate.NeedSecret)?.migration == true
-            Text(if (mig) "تحديث مهم: اكتب الـ PIN القديم مرة واحدة، وهنديك كلمات استرجاع بدله." else "اكتب كلمات الاسترجاع (12 كلمة)", style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(secret, { secret = it }, label = { Text(if (mig) "الـ PIN" else "الكلمات") }, modifier = Modifier.fillMaxWidth())
+            Text(if (mig) I18n.s(R.string.important_update_type_old_pin_once_well) else I18n.s(R.string.type_recovery_words_12_words), style = MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(secret, { secret = it }, label = { Text(if (mig) I18n.s(R.string.pin_2) else I18n.s(R.string.words)) }, modifier = Modifier.fillMaxWidth())
             Button(enabled = !busy && secret.isNotBlank(), onClick = {
                 busy = true; error = null
                 scope.launch {
@@ -384,11 +387,11 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
                     else if (np != null) { phrase = np; gate = DeviceTrust.Gate.NewPhrase(np!!) }
                     else { ListenerService.start(c); onUnlocked() }
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "ثواني..." else "فتح") }
+            }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) I18n.s(R.string.one_moment) else I18n.s(R.string.open)) }
         } else if (g is DeviceTrust.Gate.Stuck) {
             Text(g.msg, color = MaterialTheme.colorScheme.error)
         }
-        TextButton(onClick = { MailApi.signOut(c, uid); onChanged() }) { Text("خروج من الحساب") }
+        TextButton(onClick = { MailApi.signOut(c, uid); onChanged() }) { Text(I18n.s(R.string.sign_out_account)) }
         }
     }
 }
@@ -408,11 +411,11 @@ private fun DeviceRequests(uid: String) {
     reqs.forEach { r ->
         Card(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             Column(Modifier.padding(12.dp)) {
-                Text("جهاز جديد عايز يدخل: ${r.name}", fontSize = 16.sp)
-                Text("رقم التأكيد: ${DeviceTrust.checkCode(r.pub)} (لازم يطابق اللي ظاهر على الجهاز الجديد)", style = MaterialTheme.typography.bodySmall)
+                Text(I18n.s(R.string.new_device_wants_in, r.name), fontSize = 16.sp)
+                Text(I18n.s(R.string.confirmation_code_must_match_one_new, DeviceTrust.checkCode(r.pub)), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { scope.launch { try { DeviceTrust.approve(c, uid, r); reqs = reqs - r; Toast.makeText(c, "اتقبل", Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(c, friendlyError(e, "فشل"), Toast.LENGTH_LONG).show() } } }) { Text("قبول") }
-                    OutlinedButton(onClick = { scope.launch { try { DeviceTrust.reject(c, uid, r.id); reqs = reqs - r } catch (_: Exception) { } } }) { Text("رفض") }
+                    Button(onClick = { scope.launch { try { DeviceTrust.approve(c, uid, r); reqs = reqs - r; Toast.makeText(c, I18n.s(R.string.accepted), Toast.LENGTH_SHORT).show() } catch (e: Exception) { Toast.makeText(c, friendlyError(e, I18n.s(R.string.failed)), Toast.LENGTH_LONG).show() } } }) { Text(I18n.s(R.string.accept)) }
+                    OutlinedButton(onClick = { scope.launch { try { DeviceTrust.reject(c, uid, r.id); reqs = reqs - r } catch (_: Exception) { } } }) { Text(I18n.s(R.string.reject)) }
                 }
             }
         }
@@ -429,29 +432,59 @@ private fun SetPinScreen(onDone: () -> Unit, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
-        Text("اعمل PIN للميل", fontSize = 26.sp)
-        Text("رقم سري من 4 لـ 6 أرقام، غير الباسورد. هيتطلب كل ما تفتح التطبيق، وأكوادك الجديدة هتتشفر بيه: حتى لو حد عارف الإيميل والباسورد مش هيقدر يقراها من غيره.\n\nخلي بالك: الـ PIN مش بنحفظه في أي حتة، فلو نسيته الأكواد المتشفرة مش هترجع.", style = MaterialTheme.typography.bodyMedium)
+        Text(I18n.s(R.string.set_pin_mail), fontSize = 26.sp)
+        Text(I18n.s(R.string.secret_number_4_6_digits_not_password_its), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, label = { Text("الـ PIN") }, singleLine = true,
+        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, label = { Text(I18n.s(R.string.pin_2)) }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(pin2, { pin2 = it.filter(Char::isDigit).take(6) }, label = { Text("أكد الـ PIN") }, singleLine = true,
+        OutlinedTextField(pin2, { pin2 = it.filter(Char::isDigit).take(6) }, label = { Text(I18n.s(R.string.confirm_pin)) }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(12.dp))
         Button(enabled = !busy && pin.length >= 4 && pin2.isNotBlank(), onClick = {
-            if (pin != pin2) { error = "الـ PINين مش متطابقين"; return@Button }
+            if (pin != pin2) { error = I18n.s(R.string.two_pins_dont_match); return@Button }
             busy = true; error = null
             scope.launch {
                 try { MailApi.setupPin(c, MailApi.activeUid(c), pin); onDone() }
-                catch (e: Exception) { error = friendlyError(e, "حصل خطأ") }
+                catch (e: Exception) { error = friendlyError(e, I18n.s(R.string.something_went_wrong)) }
                 finally { busy = false }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "ثواني..." else "حفظ") }
-        TextButton(onClick = onBack, enabled = !busy) { Text("رجوع") }
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (busy) I18n.s(R.string.one_moment) else I18n.s(R.string.save)) }
+        TextButton(onClick = onBack, enabled = !busy) { Text(I18n.s(R.string.back)) }
     }
+}
+
+/** اختيار لغة التطبيق: عربي أو إنجليزي، والتغيير بيطبّق على طول */
+@Composable
+private fun LanguageDialog(onDismiss: () -> Unit) {
+    val c = LocalContext.current
+    var current by remember { mutableStateOf(I18n.current()) }
+    fun pick(code: String) {
+        I18n.set(c, code)
+        current = I18n.current()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(I18n.s(R.string.app_language)) },
+        text = {
+            Column {
+                listOf(I18n.AR to I18n.s(R.string.language_arabic), I18n.EN to I18n.s(R.string.language_english)).forEach { (code, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { pick(code) }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = current == code, onClick = { pick(code) })
+                        Text(label, Modifier.padding(start = 8.dp))
+                    }
+                }
+                Text(I18n.s(R.string.language_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(I18n.s(R.string.ok)) } }
+    )
 }
 
 @Composable
@@ -464,7 +497,9 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
     var loaded by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var pwOpen by remember { mutableStateOf(false) }
+    var langOpen by remember { mutableStateOf(false) }
     if (pwOpen) ChangePasswordDialog(uid = uid, onDismiss = { pwOpen = false })
+    if (langOpen) LanguageDialog(onDismiss = { langOpen = false })
     // المثبّت: محفوظ على الجهاز بس (زي تثبيت الشات في Chatapp)
     val pinPrefs = remember { c.getSharedPreferences("mail", Context.MODE_PRIVATE) }
     var pinned by remember { mutableStateOf(pinPrefs.getStringSet("pinned", emptySet()) ?: emptySet()) }
@@ -478,7 +513,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
         items = emptyList(); loaded = false
         while (true) {
             try { items = MailApi.inbox(c, uid); error = null; CheckWorker.notifyNew(c, uid, items) }
-            catch (e: Exception) { error = friendlyError(e, "حصل خطأ") }
+            catch (e: Exception) { error = friendlyError(e, I18n.s(R.string.something_went_wrong)) }
             loaded = true
             delay(6000)
         }
@@ -491,7 +526,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
             trailing = {
                 Box {
                     TextButton(onClick = { menu = true }) {
-                        Text("الحسابات (${accounts.size}/${MailApi.MAX_ACCOUNTS})", fontSize = 12.sp,
+                        Text(I18n.s(R.string.accounts, accounts.size, MailApi.MAX_ACCOUNTS), fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -499,30 +534,34 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
                             DropdownMenuItem(text = { Text((if (a.uid == uid) "✔ " else "") + a.email) },
                                 onClick = { menu = false; if (a.uid != uid) { MailApi.setActive(c, a.uid); onLocked() } })
                         }
-                        if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text("+ إضافة إيميل") }, onClick = { menu = false; onAdd() })
-                        DropdownMenuItem(text = { Text("سياسة الخصوصية") }, onClick = { menu = false; c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) })
-                        DropdownMenuItem(text = { Text("كلمات الاسترجاع") }, onClick = { menu = false; onRecovery() })
-                        DropdownMenuItem(text = { Text("تغيير باسورد الحساب") }, onClick = { menu = false; pwOpen = true })
-                        DropdownMenuItem(text = { Text("خروج من الحساب الحالي") }, onClick = { menu = false; MailApi.signOut(c, uid); onChanged() })
+                        if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text(I18n.s(R.string.add_email)) }, onClick = { menu = false; onAdd() })
+                        DropdownMenuItem(text = { Text(I18n.s(R.string.privacy_policy)) }, onClick = { menu = false; c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://creatix-chat.pages.dev/privacy")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) })
+                        DropdownMenuItem(text = { Text(I18n.s(R.string.recovery_words_2)) }, onClick = { menu = false; onRecovery() })
+                        DropdownMenuItem(text = { Text(I18n.s(R.string.change_account_password)) }, onClick = { menu = false; pwOpen = true })
+                        DropdownMenuItem(
+                            text = { Text(I18n.s(R.string.app_language) + ": " + I18n.s(if (I18n.current() == I18n.EN) R.string.language_english else R.string.language_arabic)) },
+                            onClick = { menu = false; langOpen = true }
+                        )
+                        DropdownMenuItem(text = { Text(I18n.s(R.string.sign_out_account_2)) }, onClick = { menu = false; MailApi.signOut(c, uid); onChanged() })
                     }
                 }
             }
         )
         Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
             DeviceRequests(uid)
-            error?.let { Text("${it}\nبنحاول تاني تلقائيًا...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (loaded && items.isEmpty() && error == null) Text("مفيش رسايل لسه", Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            error?.let { Text(I18n.s(R.string.nretrying_automatically, it), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (loaded && items.isEmpty() && error == null) Text(I18n.s(R.string.no_messages_yet), Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.weight(1f)) {
                 items(items.sortedByDescending { it.id in pinned }, key = { it.id }) { m ->
                     MailRow(
                         code = m.code,
-                        purpose = m.purpose.ifBlank { "كود تحقق" },
+                        purpose = m.purpose.ifBlank { I18n.s(R.string.verification_code) },
                         from = m.from,
                         time = if (m.at > 0) fmt.format(Date(m.at)) else "",
                         pinned = m.id in pinned,
                         onCopy = {
                             (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("code", m.code))
-                            Toast.makeText(c, "اتنسخ", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(c, I18n.s(R.string.copied_2), Toast.LENGTH_SHORT).show()
                         },
                         onPin = { togglePin(m.id) },
                         onDelete = {

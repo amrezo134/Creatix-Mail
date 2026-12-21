@@ -1,0 +1,29 @@
+name: i18n compile check
+
+# فحص كومبايل بس لفرع اللغة في بريد رَسْل: مفيش ريلليز، مفيش tag، ومفيش artifact.
+on:
+  push:
+    branches: [ feat/i18n-ar-en ]
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 8.7
+
+      - name: Compile debug (no artifact, no release)
+        working-directory: .
+        run: gradle assembleDebug --no-daemon

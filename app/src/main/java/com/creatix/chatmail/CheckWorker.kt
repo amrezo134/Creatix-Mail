@@ -13,6 +13,8 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.launch
+import com.creatix.chatmail.i18n.I18n
+import com.creatix.chatmail.R
 
 /** بيفحص الوارد كل ١٥ دقيقة (أقل مدة يسمح بيها أندرويد) ويطلع إشعار لو فيه كود جديد. */
 class CheckWorker(private val ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
@@ -82,7 +84,7 @@ class CopyReceiver : android.content.BroadcastReceiver() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             val ok = try { CopyHelper.copyLatest(c, uid) } catch (_: Exception) { false }
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                android.widget.Toast.makeText(c, if (ok) "اتنسخ الكود" else "افتح التطبيق بالـ PIN الأول", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(c, if (ok) I18n.s(R.string.code_copied) else I18n.s(R.string.open_app_pin_first), android.widget.Toast.LENGTH_LONG).show()
             }
             pending.finish()
         }
