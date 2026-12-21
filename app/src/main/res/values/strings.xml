@@ -197,9 +197,10 @@
     <string name="close">إغلاق</string>
     <!-- لغة التطبيق: المستخدم بيختارها من الإعدادات، والتغيير بيطبّق على طول -->
     <string name="app_language">لغة التطبيق</string>
-    <string name="language_note">يُطبَّق التغيير على التطبيق كله فورًا. كل شخص يرى التطبيق بلغته.</string>
+    <string name="language_note">«لغة الجهاز» تخلي التطبيق يمشي ورا لغة الموبايل. ولو اخترت لغة معيّنة، بتتطبّق على التطبيق كله فورًا.</string>
     <string name="language_arabic" translatable="false">العربية</string>
     <string name="language_english" translatable="false">English</string>
+    <string name="language_system">لغة الجهاز</string>
     <string name="accent_emerald">زمردي</string>
     <string name="accent_royal_blue">أزرق ملكي</string>
     <string name="accent_violet">أرجواني</string>

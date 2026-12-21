@@ -10,7 +10,8 @@ import java.util.Locale
 import com.creatix.chatmail.R
 
 /**
- * لغة التطبيق: عربي (الافتراضي) أو إنجليزي، والمستخدم بيختارها من الإعدادات.
+ * لغة التطبيق: يتبع لغة الجهاز (الافتراضي)، أو عربي، أو إنجليزي —
+ * والمستخدم بيختارها من الإعدادات.
  *
  * كل نص في التطبيق بيتقرا من هنا:
  *     Text(I18n.s(R.string.app_language))
@@ -25,6 +26,8 @@ import com.creatix.chatmail.R
  */
 object I18n {
 
+    /** يتبع لغة الجهاز: عربي → عربي، أي لغة تانية → إنجليزي */
+    const val SYSTEM = "system"
     const val AR = "ar"
     const val EN = "en"
 
@@ -32,6 +35,9 @@ object I18n {
     private const val KEY = "app_lang"
 
     @Volatile private var base: Context? = null
+    /** الاختيار المحفوظ: SYSTEM أو AR أو EN */
+    @Volatile private var mode: String = SYSTEM
+    /** اللغة الفعلية اللي بنرسم بيها: AR أو EN (لو الاختيار SYSTEM بتتحل من لغة الجهاز) */
     @Volatile private var lang: String = AR
     @Volatile private var loaded = false
 
@@ -48,12 +54,14 @@ object I18n {
         // آمنة لو اتنادت كتير: أول مرة بتحمّل اللغة المحفوظة وبعد كده بترجع على طول
         if (loaded) return
         base = app
-        lang = try {
+        // أول تشغيل: مفيش اختيار محفوظ، فبنمشي ورا لغة الجهاز
+        mode = try {
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY, AR)
-                ?.let { if (it == EN) EN else AR }
-                ?: AR
-        } catch (_: Throwable) { AR }
+                .getString(KEY, SYSTEM)
+                ?.let { if (it == EN || it == AR || it == SYSTEM) it else SYSTEM }
+                ?: SYSTEM
+        } catch (_: Throwable) { SYSTEM }
+        lang = resolve(app, mode)
         loaded = true
         // اختبارات الصور (Paparazzi) بتحدد اللغة من برة عشان نرسم الشاشات في الاتجاهين
         val forced = System.getenv("RASL_SHOT_LANG") ?: System.getProperty("rasl.lang")
@@ -62,10 +70,40 @@ object I18n {
         cachedLang = null
     }
 
-    /** اللغة الحالية: AR أو EN */
+    /** اللغة الحالية اللي بنرسم بيها: AR أو EN */
     fun current(): String {
         if (!loaded) base?.let { init(it) }
         return lang
+    }
+
+    /** الاختيار المحفوظ: SYSTEM أو AR أو EN */
+    fun mode(): String {
+        if (!loaded) base?.let { init(it) }
+        return mode
+    }
+
+    /** اسم الاختيار الحالي زي ما بيتعرض في الإعدادات */
+    @StringRes
+    fun modeLabelRes(): Int = when (mode()) {
+        EN -> R.string.language_english
+        AR -> R.string.language_arabic
+        else -> R.string.language_system
+    }
+
+    /**
+     * الاختيار SYSTEM معناه نمشي ورا لغة الجهاز: عربي → عربي، وأي لغة تانية → إنجليزي.
+     * بيتنادى في init، وكل مرة الشاشة تتعاد بعد تغيير لغة الجهاز.
+     */
+    fun syncWithDevice() {
+        if (!loaded) return
+        if (mode != SYSTEM) return
+        val b = base ?: return
+        val target = resolve(b, mode)
+        if (target == lang) return
+        lang = target
+        cachedContext = null
+        cachedLang = null
+        revision++
     }
 
     fun isArabic(): Boolean {
@@ -78,13 +116,18 @@ object I18n {
 
     /** تغيير اللغة: بتتحفظ على الجهاز، وكل الشاشات بتعيد رسم نفسها */
     fun set(context: Context, code: String) {
-        val target = if (code == EN) EN else AR
+        val target = when (code) {
+            SYSTEM -> SYSTEM
+            EN -> EN
+            else -> AR
+        }
         val app = context.applicationContext
         base = app
         loaded = true
-        if (target == lang) return
-        lang = target
+        val effective = resolve(app, target)
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, target).apply()
+        mode = target
+        lang = effective
         cachedContext = null
         cachedLang = null
         revision++
@@ -106,6 +149,18 @@ object I18n {
 
     /** context بلغة التطبيق — للحاجات اللي محتاجة Resources مباشرة */
     fun context(): Context = contextFor(current())
+
+    /** لغة الجهاز: ar → عربي، أي حاجة تانية → إنجليزي */
+    private fun resolve(context: Context, mode: String): String {
+        if (mode == AR || mode == EN) return mode
+        val device = try {
+            val locales = context.resources.configuration.locales
+            if (locales.size() > 0) locales.get(0).language else Locale.getDefault().language
+        } catch (_: Throwable) {
+            try { Locale.getDefault().language } catch (_: Throwable) { "" }
+        }
+        return if (device.equals("ar", ignoreCase = true)) AR else EN
+    }
 
     private fun contextFor(code: String): Context {
         val b = base ?: throw IllegalStateException("I18n.init must run first")

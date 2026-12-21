@@ -196,7 +196,8 @@
     <string name="update_didnt_finish">The update didn\'t finish</string>
     <string name="close">Close</string>
     <string name="app_language">App language</string>
-    <string name="language_note">The change applies to the whole app right away. Everyone sees the app in their own language.</string>
+    <string name="language_note">Device language follows your phone\'s language. Picking a language applies it to the whole app right away.</string>
+    <string name="language_system">Device language</string>
     <string name="accent_emerald">Emerald</string>
     <string name="accent_royal_blue">Royal Blue</string>
     <string name="accent_violet">Violet</string>

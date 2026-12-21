@@ -54,6 +54,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // لو الاختيار «لغة الجهاز» ولغة الموبايل اتغيرت، بنتبعها على طول
+        com.creatix.chatmail.i18n.I18n.syncWithDevice()
         intent?.getStringExtra("copy_uid")?.let { PendingCopy.uid = it }
         // شريط الحالة وشريط التنقل بلون التطبيق نفسه: شفافين، والأيقونات فاتحة على الغامق
         // وداكنة على الفاتح. من غير السطر ده أندرويد بيرسم شريط رمادي فاتح تحت التطبيق الغامق.
@@ -490,17 +492,21 @@ private fun SetPinScreen(onDone: () -> Unit, onBack: () -> Unit) {
 @Composable
 private fun LanguageDialog(onDismiss: () -> Unit) {
     val c = LocalContext.current
-    var current by remember { mutableStateOf(I18n.current()) }
+    var current by remember { mutableStateOf(I18n.mode()) }
     fun pick(code: String) {
         I18n.set(c, code)
-        current = I18n.current()
+        current = I18n.mode()
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(I18n.s(R.string.app_language)) },
         text = {
             Column {
-                listOf(I18n.AR to I18n.s(R.string.language_arabic), I18n.EN to I18n.s(R.string.language_english)).forEach { (code, label) ->
+                listOf(
+                    I18n.SYSTEM to I18n.s(R.string.language_system),
+                    I18n.AR to I18n.s(R.string.language_arabic),
+                    I18n.EN to I18n.s(R.string.language_english)
+                ).forEach { (code, label) ->
                     Row(
                         Modifier.fillMaxWidth().clickable { pick(code) }.padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -571,7 +577,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
                         DropdownMenuItem(text = { Text(I18n.s(R.string.app_color)) }, onClick = { menu = false; accentOpen = true })
                         DropdownMenuItem(text = { Text(I18n.s(R.string.change_account_password)) }, onClick = { menu = false; pwOpen = true })
                         DropdownMenuItem(
-                            text = { Text(I18n.s(R.string.app_language) + ": " + I18n.s(if (I18n.current() == I18n.EN) R.string.language_english else R.string.language_arabic)) },
+                            text = { Text(I18n.s(R.string.app_language) + ": " + I18n.s(I18n.modeLabelRes())) },
                             onClick = { menu = false; langOpen = true }
                         )
                         DropdownMenuItem(text = { Text(I18n.s(R.string.sign_out_account_2)) }, onClick = { menu = false; MailApi.signOut(c, uid); onChanged() })
