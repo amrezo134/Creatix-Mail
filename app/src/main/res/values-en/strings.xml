@@ -8,7 +8,7 @@
     <string name="notif_service_text">Waiting for verification codes</string>
     <string name="notif_new_code">New code: %1$s</string>
     <string name="notif_masked_code">New code arrived (open the app with your PIN)</string>
-    <string name="notif_code_fallback">Verification code from Chatapp</string>
+    <string name="notif_code_fallback">Verification code from RASL</string>
     <string name="notif_new_device_title">A new device wants to sign in</string>
     <string name="notif_copy_action">Copy code</string>
     <string name="notif_copy_open_action">Open with PIN and copy</string>
@@ -24,7 +24,7 @@
     <string name="unpin">Unpin</string>
     <string name="pin">Pin</string>
     <string name="delete">Delete</string>
-    <string name="free_email_chatapp_accounts_verification">A free email for Chatapp accounts. Verification codes arrive here.</string>
+    <string name="free_email_chatapp_accounts_verification">A free email for RASL accounts. Verification codes arrive here.</string>
     <string name="create_new_email">Create a new email</string>
     <string name="i_have_email_sign_in">I have an email, sign in</string>
     <string name="reached_limit">You reached the limit (</string>
@@ -46,8 +46,8 @@
     <string name="reached_limit_emails_phone">You reached the limit: %1$s emails on this phone</string>
     <string name="wrong_email_password">Wrong email or password</string>
     <string name="name_taken_pick_another">That name is taken, pick another</string>
-    <string name="weak_password_least_6_characters">Weak password, at least 6 characters</string>
-    <string name="too_many_tries_try_again_in_bit">Too many tries, try again in a bit</string>
+    <string name="weak_password_least_6_characters">Password is too weak, at least 6 characters</string>
+    <string name="too_many_tries_try_again_in_bit">Too many tries. Try again in a moment.</string>
     <string name="account_disabled">Account disabled</string>
     <string name="something_went_wrong_try_again_2">Something went wrong. Try again.</string>
     <string name="recovery_without_signing_in_isnt_available">Recovery without signing in isn\'t available right now</string>
@@ -55,7 +55,7 @@
     <string name="couldnt_recover_account_try_again">Couldn\'t recover the account. Try again.</string>
     <string name="unexpected_reply_server">Unexpected reply from the server</string>
     <string name="session_old_sign_out_sign_in_again">The session is old. Sign out and sign in again.</string>
-    <string name="email_was_created_but_profile_wasnt_saved">The email was created but the profile wasn\'t saved (%1$s). Sign in from Chatapp and finish your details.</string>
+    <string name="email_was_created_but_profile_wasnt_saved">The email was created but the profile wasn't saved (%1$s). Sign in from RASL and finish your details.</string>
     <string name="sign_in_first">Sign in first</string>
     <string name="session_ended_sign_in_again">The session ended. Sign in again.</string>
     <string name="no_access_inbox_rules_arent_published_yet">No access to the inbox (the rules aren\'t published yet)</string>
@@ -63,24 +63,24 @@
     <string name="pin_4_6_digits">The PIN is 4 to 6 digits</string>
     <string name="couldnt_save_pin">Couldn\'t save the PIN (%1$s)</string>
     <string name="account_has_no_pin_yet">This account has no PIN yet</string>
-    <string name="locked_moment_after_wrong_tries_try_again">Locked for a moment after wrong tries. Try again in %1$s minutes</string>
-    <string name="too_many_wrong_tries_locked_minutes">Too many wrong tries, locked for %1$s minutes</string>
-    <string name="wrong_left_before_5_minute_lock">Wrong (%1$s left before a 5 minute lock)</string>
+    <string name="locked_moment_after_wrong_tries_try_again">Locked for a moment after wrong attempts. Try again in %1$s minutes</string>
+    <string name="too_many_wrong_tries_locked_minutes">Too many wrong attempts. Locked for %1$s minutes.</string>
+    <string name="wrong_left_before_5_minute_lock">Wrong (%1$s left before a 5-minute lock)</string>
     <string name="sign_in">Sign in</string>
-    <string name="type_account_email_password_same_chatapp">Type your account email and password (the same Chatapp account).</string>
+    <string name="type_account_email_password_same_chatapp">Type your account email and password (the same RASL account).</string>
     <string name="email">Email</string>
     <string name="password">Password</string>
     <string name="something_went_wrong">Something went wrong</string>
     <string name="one_moment">One moment...</string>
     <string name="forgot_password">Forgot the password?</string>
     <string name="back">Back</string>
-    <string name="type_valid_birth_date">Type a valid birth date</string>
+    <string name="type_valid_birth_date">Enter a valid birth date</string>
     <string name="date_doesnt_exist">That date doesn\'t exist</string>
     <string name="need_least_13">You need to be at least 13</string>
-    <string name="type_first_last_name">Type the first and last name</string>
-    <string name="pick_gender">Pick the gender</string>
+    <string name="type_first_last_name">Enter your first and last name</string>
+    <string name="pick_gender">Select your gender</string>
     <string name="email_name_lowercase_english_letters">Email name: lowercase English letters, numbers, dot or _ from 3 to 30</string>
-    <string name="password_least_6_characters">Password is at least 6 characters</string>
+    <string name="password_least_6_characters">The password must be at least 6 characters</string>
     <string name="passwords_dont_match">Passwords don\'t match</string>
     <string name="email_created">Email created: %1$s@%2$s</string>
     <string name="step_6">Step %1$s of 6</string>
@@ -96,7 +96,7 @@
     <string name="female">Female</string>
     <string name="pick_email_name">Pick the email name</string>
     <string name="email_name">Email name</string>
-    <string name="youll_use_sign_in_chatapp">You\'ll use it to sign in to Chatapp and</string>
+    <string name="youll_use_sign_in_chatapp">You'll use it to sign in to RASL and</string>
     <string name="set_password">Set a password</string>
     <string name="confirm_password">Confirm password</string>
     <string name="ready">Ready</string>
@@ -119,7 +119,7 @@
     <string name="continue_action">Continue</string>
     <string name="new_device_account_we_sent_request_trusted">This is a new device on the account. We sent a request to your trusted device.</string>
     <string name="confirmation_code_2">Confirmation code: %1$s</string>
-    <string name="open_creatix_mail_original_device_tap">Open Creatix Mail on your original device and tap accept (the code must match). This page opens by itself.</string>
+    <string name="open_creatix_mail_original_device_tap">Open RASL Mail on your original device and tap accept (the code must match). This page opens by itself.</string>
     <string name="i_dont_have_original_device_recovery_words">I don\'t have the original device: recovery words</string>
     <string name="important_update_type_old_pin_once_well">Important update: type the old PIN once and we\'ll give you recovery words instead.</string>
     <string name="type_recovery_words_12_words">Type your recovery words (12 words)</string>
@@ -132,7 +132,7 @@
     <string name="accepted">Accepted</string>
     <string name="accept">Accept</string>
     <string name="reject">Reject</string>
-    <string name="set_pin_mail">Set a PIN for the mail</string>
+    <string name="set_pin_mail">Set a PIN for the mail app</string>
     <string name="secret_number_4_6_digits_not_password_its">A secret number of 4 to 6 digits, not the password. It\'s asked every time you open the app, and your new codes are encrypted with it: even someone who knows the email and password can\'t read them without it.\n\nNote: the PIN isn\'t saved anywhere, so if you forget it the encrypted codes can\'t be recovered.</string>
     <string name="confirm_pin">Confirm the PIN</string>
     <string name="two_pins_dont_match">The two PINs don\'t match</string>
@@ -202,5 +202,5 @@
     <string name="accent_violet">Violet</string>
     <string name="accent_burnt_orange">Burnt Orange</string>
     <string name="accent_rose">Rose</string>
-    <string name="app_color">App colour</string>
+    <string name="app_color">App color</string>
 </resources>
