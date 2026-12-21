@@ -116,7 +116,7 @@
     <string name="save_share">Save / share</string>
     <string name="download_txt_file">Download a txt file</string>
     <string name="i_saved_words">I saved the words</string>
-    <string name="continue">Continue</string>
+    <string name="continue_action">Continue</string>
     <string name="new_device_account_we_sent_request_trusted">This is a new device on the account. We sent a request to your trusted device.</string>
     <string name="confirmation_code_2">Confirmation code: %1$s</string>
     <string name="open_creatix_mail_original_device_tap">Open Creatix Mail on your original device and tap accept (the code must match). This page opens by itself.</string>

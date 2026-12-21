@@ -116,7 +116,7 @@
     <string name="save_share">حفظ / مشاركة</string>
     <string name="download_txt_file">تحميل ملف txt</string>
     <string name="i_saved_words">حفظت الكلمات</string>
-    <string name="continue">كمّل</string>
+    <string name="continue_action">كمّل</string>
     <string name="new_device_account_we_sent_request_trusted">ده جهاز جديد على الحساب. بعتنا طلب لجهازك الموثوق.</string>
     <string name="confirmation_code_2">رقم التأكيد: %1$s</string>
     <string name="open_creatix_mail_original_device_tap">افتح Creatix Mail على جهازك الأصلي واضغط قبول (لازم الرقم يكون نفسه). الصفحة دي هتفتح لوحدها.</string>

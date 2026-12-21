@@ -367,7 +367,7 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
             ) { Text(I18n.s(R.string.download_txt_file)) }
             var saved by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(saved, { saved = it }); Text(I18n.s(R.string.i_saved_words)) }
-            Button(enabled = saved, onClick = { phrase = null; ListenerService.start(c); onUnlocked() }, modifier = Modifier.fillMaxWidth()) { Text(I18n.s(R.string.continue)) }
+            Button(enabled = saved, onClick = { phrase = null; ListenerService.start(c); onUnlocked() }, modifier = Modifier.fillMaxWidth()) { Text(I18n.s(R.string.continue_action)) }
         } else if (g is DeviceTrust.Gate.Wait && !showSecret) {
             Text(I18n.s(R.string.new_device_account_we_sent_request_trusted), fontSize = 18.sp)
             Text(I18n.s(R.string.confirmation_code_2, g.check), fontSize = 28.sp)

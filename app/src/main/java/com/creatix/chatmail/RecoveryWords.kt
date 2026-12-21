@@ -259,7 +259,7 @@ fun ForgotPasswordDialog(initialEmail: String, onDone: () -> Unit, onDismiss: ()
                         busy = false
                     }
                 }
-            ) { Text(if (busy) I18n.s(R.string.checking_2) else I18n.s(R.string.continue)) }
+            ) { Text(if (busy) I18n.s(R.string.checking_2) else I18n.s(R.string.continue_action)) }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(I18n.s(R.string.cancel)) } }
     )
