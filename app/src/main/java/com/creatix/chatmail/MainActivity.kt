@@ -278,7 +278,7 @@ private fun SignupScreen(onDone: () -> Unit, onBack: () -> Unit) {
                 Text(I18n.s(R.string.pick_email_name))
                 OutlinedTextField(name, { name = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '_' } }, label = { Text(I18n.s(R.string.email_name)) },
                     singleLine = true, suffix = { Text("@${MailApi.DOMAIN}") }, modifier = Modifier.fillMaxWidth())
-                Text(I18n.s(R.string.youll_use_sign_in_chatapp) + stringResource(R.string.app_name) + ".", style = MaterialTheme.typography.bodySmall)
+                Text(I18n.s(R.string.youll_use_sign_in_chatapp) + I18n.s(R.string.app_name) + ".", style = MaterialTheme.typography.bodySmall)
             }
             4 -> {
                 Text(I18n.s(R.string.set_password))
@@ -325,7 +325,7 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
         if (uri != null && words != null) {
             try {
                 c.contentResolver.openOutputStream(uri)?.use { out ->
-                    val header = c.getString(R.string.recovery_file_header)
+                    val header = I18n.s(R.string.recovery_file_header)
                     out.write((header + "\n\n" + words + "\n").toByteArray(Charsets.UTF_8))
                 }
                 Toast.makeText(c, I18n.s(R.string.file_saved), Toast.LENGTH_SHORT).show()
@@ -384,9 +384,9 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
                 }) { Text(I18n.s(R.string.copy)) }
                 OutlinedButton(onClick = {
                     val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(android.content.Intent.EXTRA_SUBJECT, c.getString(R.string.share_recovery_subject, c.getString(R.string.app_name)))
-                        .putExtra(android.content.Intent.EXTRA_TEXT, c.getString(R.string.share_recovery_text,
-                            c.getString(R.string.app_name), accounts.firstOrNull { it.uid == uid }?.email ?: "") + ":\n" + ph)
+                        .putExtra(android.content.Intent.EXTRA_SUBJECT, I18n.s(R.string.share_recovery_subject, I18n.s(R.string.app_name)))
+                        .putExtra(android.content.Intent.EXTRA_TEXT, I18n.s(R.string.share_recovery_text,
+                            I18n.s(R.string.app_name), accounts.firstOrNull { it.uid == uid }?.email ?: "") + ":\n" + ph)
                     c.startActivity(android.content.Intent.createChooser(i, I18n.s(R.string.save_words_file)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }) { Text(I18n.s(R.string.save_share)) }
             }

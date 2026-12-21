@@ -65,7 +65,7 @@ fun RaslHeader(subtitle: String? = null, trailing: (@Composable () -> Unit)? = n
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                stringResource(R.string.app_name),
+                I18n.s(R.string.app_name),
                 fontSize = 19.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
