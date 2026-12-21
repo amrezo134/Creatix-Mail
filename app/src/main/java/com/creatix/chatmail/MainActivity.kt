@@ -9,7 +9,9 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,11 +47,11 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("copy_uid")?.let { PendingCopy.uid = it }
         // شريط الحالة وشريط التنقل بلون التطبيق نفسه: شفافين، والأيقونات فاتحة على الغامق
         // وداكنة على الفاتح. من غير السطر ده أندرويد بيرسم شريط رمادي فاتح تحت التطبيق الغامق.
-        androidx.activity.enableEdgeToEdge(
-            statusBarStyle = androidx.activity.SystemBarStyle.auto(
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT
             ),
-            navigationBarStyle = androidx.activity.SystemBarStyle.auto(
+            navigationBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT
             )
         )
