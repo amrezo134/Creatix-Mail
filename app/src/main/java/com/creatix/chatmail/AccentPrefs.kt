@@ -1,5 +1,7 @@
 package com.creatix.chatmail
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
