@@ -52,8 +52,54 @@ object AccentPrefs {
 
     fun set(context: Context, value: Int) {
         index = value.coerceIn(0, choices.size - 1)
-        prefs(context).edit().putInt("accent", index).apply()
+        prefs(context).edit().putInt("accent", index).putInt(KEY_PENDING, index).apply()
         applyLauncherIcon(context, index)
+        pushRemote(context, index)
+    }
+
+    // ===== اللون مشترك بين البريد والشات =====
+    // الاختيار في users/{uid}.accent في نفس مشروع فايربيز، والتطبيقين بيسمعوا عليه،
+    // فالتغيير في واحد بيظهر في التاني. كاش محلي عشان يفتح صح من غير نت،
+    // والكتابة اللي فشلت بتتحفظ في طابور وبتتكرر أول ما النت يرجع.
+
+    private const val KEY_PENDING = "accent_pending"
+    private var syncing = false
+
+    fun startSync(context: Context) {
+        if (syncing) return
+        val uid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: return
+        syncing = true
+        runCatching {
+            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                .collection("users").document(uid)
+                .addSnapshotListener { snap, _ ->
+                    val remote = snap?.getLong("accent")?.toInt() ?: return@addSnapshotListener
+                    applyRemote(context, remote)
+                }
+        }
+    }
+
+    fun applyRemote(context: Context, remote: Int) {
+        val pending = prefs(context).getInt(KEY_PENDING, -1)
+        if (pending >= 0) {
+            if (pending != remote) pushRemote(context, pending) else prefs(context).edit().remove(KEY_PENDING).apply()
+            return
+        }
+        val v = remote.coerceIn(0, choices.size - 1)
+        if (v == index) return
+        index = v
+        prefs(context).edit().putInt("accent", v).apply()
+        applyLauncherIcon(context, v)
+    }
+
+    private fun pushRemote(context: Context, value: Int) {
+        val uid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: return
+        runCatching {
+            com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                .collection("users").document(uid)
+                .update("accent", value)
+                .addOnSuccessListener { prefs(context).edit().remove(KEY_PENDING).apply() }
+        }
     }
 
     // ===== أيقونة التطبيق بلون الأكسنت =====
