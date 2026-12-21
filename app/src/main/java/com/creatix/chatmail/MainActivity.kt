@@ -43,7 +43,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent?.getStringExtra("copy_uid")?.let { PendingCopy.uid = it }
-        setContent { RaslMailTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MailRoot() } } }
+        setContent {
+            RaslMailTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    // كل الشاشات جوه منطقة آمنة: تحت شريط الحالة وفوق شريط التنقل،
+                    // وفي الوضع الأفقي بعيد عن الكاميرا/الشريط الجانبي
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { MailRoot() }
+                }
+            }
+        }
     }
 }
 
@@ -323,7 +331,7 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
         RaslHeader(subtitle = "القفل")
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(accounts.firstOrNull { it.uid == uid }?.email ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(accounts.firstOrNull { it.uid == uid }?.email ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (accounts.size > 1) {
                 Box {
                     TextButton(onClick = { menu = true }) { Text("تغيير الحساب") }

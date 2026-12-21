@@ -109,8 +109,10 @@ fun MailRow(
             )
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(code, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+        // fill = false: العمود بياخد عرضه بس، فالزراير تفضل جنب الكلام
+        // وميبقاش في فراغ كبير في النص الشاشة
+        Column(Modifier.weight(1f, fill = false)) {
+            Text(code, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 purpose + (if (from.isNotBlank()) " · " + from else ""),
                 fontSize = 13.sp,

@@ -1,0 +1,38 @@
+name: Compile check (no build, no release)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'fix/**' ]
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Firebase web config (api key and project id only)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          mkdir -p app/src/main/res/values
+          echo "$GOOGLE_SERVICES_JSON" | base64 -d > /tmp/gs.json
+          KEY=$(jq -r '.client[0].api_key[0].current_key' /tmp/gs.json)
+          PID=$(jq -r '.project_info.project_id' /tmp/gs.json)
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n<string name="firebase_api_key" translatable="false">%s</string>\n<string name="firebase_project_id" translatable="false">%s</string>\n</resources>\n' "$KEY" "$PID" > app/src/main/res/values/firebase.xml
+          rm /tmp/gs.json
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: 8.7
+
+      - name: Compile Kotlin only
+        run: gradle :app:compileDebugKotlin --stacktrace
