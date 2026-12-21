@@ -3,7 +3,7 @@ name: i18n compile check
 # فحص كومبايل بس لفرع اللغة في بريد رَسْل: مفيش ريلليز، مفيش tag، ومفيش artifact.
 on:
   push:
-    branches: [ feat/i18n-ar-en ]
+    branches: [ feat/i18n-ar-en, feat/en-review ]
   workflow_dispatch:
 
 jobs:
