@@ -203,4 +203,5 @@
     <string name="accent_burnt_orange">Burnt Orange</string>
     <string name="accent_rose">Rose</string>
     <string name="app_color">App color</string>
+    <string name="file_too_big">The file is too big</string>
 </resources>

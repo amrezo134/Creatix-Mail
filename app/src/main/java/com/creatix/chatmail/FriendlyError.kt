@@ -14,6 +14,20 @@ fun friendlyError(e: Throwable?, fallback: String = I18n.s(R.string.something_we
         t = t.cause
     }
     val msg = e?.message.orEmpty()
-    // رسائلنا إحنا بالعربي بنسيبها، أي نص إنجليزي تقني بنبدله بالرسالة العامة
-    return if (msg.any { it in '\u0600'..'\u06FF' } && msg.length < 160) msg else fallback
+    val hasArabic = msg.any { it in '\u0600'..'\u06FF' }
+    if (!hasArabic || msg.length >= 160) return fallback
+    if (I18n.current() == I18n.AR) return msg
+    return arabicServerMessage(msg) ?: fallback
+}
+
+/** رسايل السيرفر بتيجي عربي؛ في الإنجليزي بنترجم المعروف منها ونرجّع العام لأي نص تاني. */
+private fun arabicServerMessage(msg: String): String? = when {
+    msg.contains("حجم الملف") || msg.contains("كبير") -> I18n.s(R.string.file_too_big)
+    msg.contains("الحد") || msg.contains("كتير") || msg.contains("استنى") || msg.contains("شوية") ->
+        I18n.s(R.string.too_many_tries_try_again_in_bit)
+    msg.contains("مش جاهزة") || msg.contains("الخدمة") -> I18n.s(R.string.unexpected_reply_server)
+    msg.contains("متاخد") || msg.contains("محجوز") -> I18n.s(R.string.name_taken_pick_another)
+    msg.contains("الباسورد") || msg.contains("كلمة المرور") -> I18n.s(R.string.wrong_email_password)
+    msg.contains("الكلمات") -> I18n.s(R.string.wrong_words)
+    else -> null
 }
