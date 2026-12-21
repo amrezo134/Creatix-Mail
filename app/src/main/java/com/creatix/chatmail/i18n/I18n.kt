@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import java.util.Locale
-import com.creatix.chatapp.i18n.I18n
 import com.creatix.chatmail.R
 
 /**
