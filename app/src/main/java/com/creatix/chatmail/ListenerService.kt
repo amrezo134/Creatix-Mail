@@ -16,10 +16,12 @@ class ListenerService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        AccentPrefs.load(this)
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("listener", I18n.s(R.string.channel_listener), NotificationManager.IMPORTANCE_MIN))
         val n = NotificationCompat.Builder(this, "listener")
             .setSmallIcon(R.drawable.ic_rasl_mail_notification)
+            .setColor(AccentPrefs.argb)
             .setContentTitle(I18n.s(R.string.notif_service_title, I18n.s(R.string.app_name)))
             .setContentText(I18n.s(R.string.notif_service_text))
             .setOngoing(true).setPriority(NotificationCompat.PRIORITY_MIN).build()
@@ -56,6 +58,7 @@ class ListenerService : Service() {
             val open = PendingIntent.getActivity(c, 3, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             nm.notify(("dev" + r.id).hashCode(), NotificationCompat.Builder(c, "devices")
                 .setSmallIcon(R.drawable.ic_rasl_mail_notification)
+            .setColor(AccentPrefs.argb)
                 .setContentTitle(I18n.s(R.string.notif_new_device_title))
                 .setContentText(r.name + I18n.s(R.string.confirmation_code) + DeviceTrust.checkCode(r.pub))
                 .addAction(act("ok", 10)).addAction(act("no", 20))

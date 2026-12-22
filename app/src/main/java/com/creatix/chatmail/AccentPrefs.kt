@@ -6,6 +6,7 @@ import kotlinx.coroutines.launch
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.compose.ui.graphics.toArgb
 
 /**
  * لون التطبيق الأساسي (الأكسنت) في بريد رَسْل: نفس الخمس ألوان ونفس الأسماء اللي في تطبيق الشات،
@@ -31,6 +32,9 @@ object AccentPrefs {
 
     /** درجة أغمق — للضغط والتدرجات */
     val dark: androidx.compose.ui.graphics.Color get() = mix(color, androidx.compose.ui.graphics.Color.Black, 0.28f)
+    /** نفس اللون لبرامج أندرويد القديمة (إشعارات) */
+    val argb: Int get() = color.toArgb()
+
     /** درجة أفتح — للخلفيات الهادية */
     val soft: androidx.compose.ui.graphics.Color get() = mix(color, androidx.compose.ui.graphics.Color.White, 0.72f)
 

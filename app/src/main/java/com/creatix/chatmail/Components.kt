@@ -44,11 +44,19 @@ import androidx.compose.ui.unit.sp
 import com.creatix.chatmail.i18n.I18n
 import com.creatix.chatmail.R
 
-/** علامة رَسْل لوحدها (بدون كلام)، من نفس مسارات الأيقونة. */
+/** علامة رَسْل لوحدها (بدون كلام)، من نفس مسارات الأيقونة، وبلون التطبيق المختار. */
 @Composable
 fun RaslMark(size: Dp = 22.dp) {
+    // كل لون من ألوان التطبيق له نسخة من العلامة بنفس تدرجاته
+    val mark = when (AccentPrefs.index) {
+        1 -> R.drawable.ic_rasl_mark_royal_blue
+        2 -> R.drawable.ic_rasl_mark_violet
+        3 -> R.drawable.ic_rasl_mark_burnt_orange
+        4 -> R.drawable.ic_rasl_mark_rose
+        else -> R.drawable.ic_rasl_mark_emerald
+    }
     Image(
-        painter = painterResource(R.drawable.ic_rasl_mark),
+        painter = painterResource(mark),
         contentDescription = null,
         modifier = Modifier.height(size).width(size * 1.133f)
     )

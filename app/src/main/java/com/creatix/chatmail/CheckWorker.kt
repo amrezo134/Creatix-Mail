@@ -44,6 +44,7 @@ class CheckWorker(private val ctx: Context, params: WorkerParameters) : Coroutin
             val fresh = items.filter { it.at > last && !it.used }
             if (fresh.isEmpty()) return
             p.edit().putLong("lastSeenAt_$uid", newest).apply()
+            AccentPrefs.load(c)
             val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(NotificationChannel("codes", I18n.s(R.string.channel_codes), NotificationManager.IMPORTANCE_HIGH))
             val pi = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -55,6 +56,7 @@ class CheckWorker(private val ctx: Context, params: WorkerParameters) : Coroutin
             fresh.take(3).forEachIndexed { i, m ->
                 nm.notify((uid.hashCode() and 0xFFFF) * 10 + i, NotificationCompat.Builder(c, "codes")
                     .setSmallIcon(R.drawable.ic_rasl_mail_notification)
+                    .setColor(AccentPrefs.argb)
                     .setContentTitle(if (m.code == MailApi.MASKED) I18n.s(R.string.notif_masked_code) else I18n.s(R.string.notif_new_code, m.code))
                     .setContentText(m.purpose.ifBlank { I18n.s(R.string.notif_code_fallback) } + " · " + (MailApi.accounts(c).firstOrNull { it.uid == uid }?.email ?: ""))
                     .addAction(0, if (unlocked) I18n.s(R.string.notif_copy_action) else I18n.s(R.string.notif_copy_open_action), copyPi)

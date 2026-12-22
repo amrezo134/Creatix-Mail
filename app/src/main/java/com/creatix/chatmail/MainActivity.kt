@@ -363,7 +363,7 @@ private fun LockScreen(onUnlocked: () -> Unit, onNeedPin: () -> Unit, onChanged:
                     TextButton(onClick = { menu = true }) { Text(I18n.s(R.string.switch_account)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         accounts.forEach { a ->
-                            DropdownMenuItem(text = { Text((if (a.uid == uid) "✔ " else "") + a.email) },
+                            DropdownMenuItem(text = { AccountLabel(a.email, a.uid == uid) },
                                 onClick = { menu = false; MailApi.setActive(c, a.uid); uid = a.uid })
                         }
                     }
@@ -488,6 +488,20 @@ private fun SetPinScreen(onDone: () -> Unit, onBack: () -> Unit) {
     }
 }
 
+/** اسم الحساب في قايمة التبديل: علامة صح بلون التطبيق بدل الرمز اللي بيطلع أخضر على أجهزة كتير */
+@Composable
+private fun AccountLabel(email: String, selected: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (selected) Icon(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_check),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(email, Modifier.padding(start = if (selected) 6.dp else 0.dp))
+    }
+}
+
 /** اختيار لغة التطبيق: عربي أو إنجليزي، والتغيير بيطبّق على طول */
 @Composable
 private fun LanguageDialog(onDismiss: () -> Unit) {
@@ -568,7 +582,7 @@ private fun InboxScreen(onAdd: () -> Unit, onLocked: () -> Unit, onChanged: () -
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         accounts.forEach { a ->
-                            DropdownMenuItem(text = { Text((if (a.uid == uid) "✔ " else "") + a.email) },
+                            DropdownMenuItem(text = { AccountLabel(a.email, a.uid == uid) },
                                 onClick = { menu = false; if (a.uid != uid) { MailApi.setActive(c, a.uid); onLocked() } })
                         }
                         if (accounts.size < MailApi.MAX_ACCOUNTS) DropdownMenuItem(text = { Text(I18n.s(R.string.add_email)) }, onClick = { menu = false; onAdd() })
